@@ -419,6 +419,7 @@ def build_episode(episode_path: Path, out_dir: Path, args: argparse.Namespace) -
     # --- Write timing.json ---------------------------------------------------
     timing = {
         "episode_id": episode.get("episode_id", "episode"),
+        "episode_sha256": hashlib.sha256(episode_path.read_bytes()).hexdigest(),
         "series": episode.get("series", "In This Town"),
         "title": episode.get("title", "In This Town"),
         "fps": fps,

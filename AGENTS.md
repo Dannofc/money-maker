@@ -91,8 +91,8 @@ Notebook behavior (`kaggle/render_notebook.ipynb`):
 
 1. `apt`/pip installs `ffmpeg`, `xvfb`, `fonts-dejavu-core`, `playwright` + Chromium, `edge-tts`; downloads Node 22 if missing.
 2. Clones/pulls `REPO_URL` (branch `REPO_BRANCH`) into `/kaggle/working/repo`.
-3. Re-runs `scripts/gen_vo_srt.py` if `output/*` is missing or older than `episode.json`, then `npm ci && npm run build`.
-4. Serves `dist/` on localhost; opens Chromium (`?headless=1`) — tries Xvfb + ANGLE/EGL GPU first, falls back to SwiftShader (slow).
+3. Re-runs `scripts/gen_vo_srt.py` if `output/*` is missing or `episode_sha256` in `timing.json` no longer matches `episode.json` (falls back to mtime when the hash field is absent), then `npm ci && npm run build`.
+4. Serves `dist/` on localhost; opens Chromium (`?headless=1`) on a dedicated worker thread (Kaggle/IPython cells can run inside a live asyncio loop, which Playwright's sync API rejects) — tries Xvfb + ANGLE/EGL GPU first, falls back to SwiftShader (slow).
 5. Renders every frame via `window.renderFrame(i, total_frames)` → `/kaggle/working/frames/frame_XXXXX.png` (resumable, supports `FRAME_LIMIT` for debug).
 6. ffmpeg muxes PNG sequence + `output/vo.mp3` + available SFX from `public/audio/sfx/` + burned-in `output/rules.srt` into `/kaggle/working/output/final.mp4`, copies `rules.srt`, `timing.json`, `vo.mp3` next to it, removes frames afterwards.
 

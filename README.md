@@ -57,7 +57,8 @@ commits + pushes, pushes the Kaggle kernel, and prints the monitoring/download c
 - The laptop must never run Blender or a full 3D render. Local checks are `gen_vo_srt.py`, `npm run build`
   and optionally a few sampled frames.
 - `output/vo.mp3`, `output/rules.srt`, `output/timing.json` are committed on purpose: the Vite app imports
-  `timing.json` at build time and the notebook reuses committed outputs when they are newer than `episode.json`.
+  `timing.json` at build time and the notebook reuses committed outputs while `episode_sha256` in `timing.json`
+  still matches `episode.json`.
 - Missing GLB/SFX assets are optional: procedural 3D fallbacks and VO-only audio keep the pipeline working.
 - `DEFAULT_REPO_URL` / `REPO_BRANCH` live in the `config` cell of the notebook (Kaggle metadata has no env-var
   field). Keep them in sync with `git remote get-url origin` and the pushed branch.
