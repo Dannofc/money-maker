@@ -176,7 +176,7 @@ async function boot(): Promise<void> {
   renderer.setSize(WIDTH, HEIGHT, false);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.28;
+  renderer.toneMappingExposure = 1.12;
   renderer.domElement.setAttribute('width', String(WIDTH));
   renderer.domElement.setAttribute('height', String(HEIGHT));
   stageEl.appendChild(renderer.domElement);
@@ -196,30 +196,64 @@ async function boot(): Promise<void> {
 
   const cameraTarget = new THREE.Vector3();
   const cameraDir = new THREE.Vector3();
+  const cameraRight = new THREE.Vector3();
+  const worldUp = new THREE.Vector3(0, 1, 0);
 
+  /**
+   * Dynamic per-beat camera: eased slow dolly-in, low-angle tilt (camera sinks
+   * while the look target rises), gentle lateral drift, and subtle handheld
+   * shake. Everything is a pure function of `t` + beat metadata (deterministic).
+   */
   function updateCamera(t: number, info: BeatInfo): void {
     const resolved = town.presets[info.cameraPreset] ?? town.presets.cam_anchor_01;
     if (!town.presets[info.cameraPreset]) info.cameraPreset = 'cam_anchor_01';
 
     const local = Math.max(0, info.local);
-    const push = resolved.dolly * Math.min(local, 24);
-    cameraDir.copy(resolved.target).sub(resolved.position).normalize();
+    const duration = Math.max(0.5, info.beatDuration || 1);
+    const progress = Math.min(1, local / duration);
+    const ease = progress * progress * (3 - 2 * progress);
+    const easeOut = 1 - Math.pow(1 - progress, 2.2);
 
-    const swayX = 0.032 * Math.sin(t * 0.73 + 1.2) + 0.011 * Math.sin(t * 1.91 + 0.4);
-    const swayY = 0.026 * Math.sin(t * 0.61 + 2.1) + 0.009 * Math.sin(t * 1.53 + 1.1);
+    cameraDir.copy(resolved.target).sub(resolved.position).normalize();
+    cameraRight.crossVectors(cameraDir, worldUp).normalize();
+
+    // Slow dolly-in: accelerates through the beat instead of a constant slide.
+    const push = resolved.dolly * local * (0.35 + 0.65 * ease);
+    // Low-angle tilt: drop the camera and lift the target as the beat develops.
+    const tilt = (resolved.tilt ?? 0) * easeOut;
+    // Slow lateral drift across the beat + gentle exhale sway.
+    const drift =
+      (resolved.drift ?? 0) * (ease - 0.5) +
+      0.035 * Math.sin(t * 0.31 + info.index * 1.7);
+    // Subtle handheld shake: incommensurate sines, scaled per camera preset.
+    const shake = resolved.shake ?? 1;
+    const shakeX =
+      (0.02 * Math.sin(t * 1.13 + 0.4) +
+        0.013 * Math.sin(t * 2.31 + 2.0) +
+        0.007 * Math.sin(t * 3.77 + 4.2)) *
+      shake;
+    const shakeY =
+      (0.016 * Math.sin(t * 1.47 + 1.9) +
+        0.01 * Math.sin(t * 2.73 + 0.7) +
+        0.006 * Math.sin(t * 4.19 + 3.1)) *
+      shake;
+    const shakeRoll =
+      (0.0022 * Math.sin(t * 1.71 + 0.9) + 0.0013 * Math.sin(t * 3.11 + 2.6)) * shake;
 
     camera.position.copy(resolved.position).addScaledVector(cameraDir, push);
-    camera.position.x += swayX;
-    camera.position.y += swayY;
+    camera.position.x += cameraRight.x * drift + shakeX;
+    camera.position.y += -tilt * 0.55 + shakeY;
+    camera.position.z += cameraRight.z * drift;
 
     cameraTarget.copy(resolved.target).addScaledVector(cameraDir, push);
-    cameraTarget.x += swayX * 0.55 + 0.02 * Math.sin(t * 0.37);
-    cameraTarget.y += swayY * 0.55;
+    cameraTarget.x += cameraRight.x * drift * 0.35 + shakeX * 0.5 + 0.02 * Math.sin(t * 0.37);
+    cameraTarget.y += tilt * 0.9 + shakeY * 0.5;
+    cameraTarget.z += cameraRight.z * drift * 0.35;
 
-    camera.fov = resolved.fov + 0.15 * Math.sin(t * 0.23 + 0.5);
+    camera.fov = resolved.fov + 0.22 * Math.sin(t * 0.23 + 0.5) - 0.25 * ease;
     camera.up.set(0, 1, 0);
     camera.lookAt(cameraTarget);
-    camera.rotateZ(resolved.roll + 0.004 * Math.sin(t * 0.47));
+    camera.rotateZ(resolved.roll + shakeRoll + 0.0035 * Math.sin(t * 0.47 + 0.2) + (ease - 0.5) * 0.006);
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld(true);
   }
@@ -229,10 +263,12 @@ async function boot(): Promise<void> {
     const info: BeatInfo = {
       index: beat.index,
       kind: beat.kind,
+      act: beat.act ?? '',
       beatId: beat.beat_id,
       ruleId: beat.rule_id,
       cameraPreset: beat.camera_preset,
       local: t - beat.start,
+      beatDuration: beat.beat_duration,
       ruleIndex: beat.kind === 'rule' ? ruleIndexForBeat(beat) : 0,
     };
     // Resolve preset names (incl. cam_anchor_* GLB overrides) before updating town.

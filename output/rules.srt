@@ -1,24 +1,71 @@
 1
-00:00:01,200 --> 00:00:09,590
-HOLLOWBROOK
-Three rules. Never break them.
+00:00:00,000 --> 00:00:01,008
+The bus
 
 2
-00:00:09,640 --> 00:00:25,014
-RULE 01 — THE STREETLIGHTS
-Three flickers. Don't look up.
+00:00:01,008 --> 00:00:02,520
+waves back.
 
 3
-00:00:25,064 --> 00:00:41,014
-RULE 02 — THE 2:13 AM BUS
-Wave back once. Never board.
+00:00:02,920 --> 00:00:04,589
+In Hollowbrook,
 
 4
-00:00:41,064 --> 00:00:58,166
-RULE 03 — THE NEIGHBOR WHO KNOCKS
-If they smile, don't open the door.
+00:00:04,589 --> 00:00:05,617
+they said:
 
 5
-00:00:58,216 --> 00:01:07,734
-STAY INDOORS
-You were already one of us.
+00:00:05,617 --> 00:00:06,644
+wave once,
+
+6
+00:00:06,644 --> 00:00:07,928
+never board.
+
+7
+00:00:07,928 --> 00:00:09,084
+Last night,
+
+8
+00:00:09,084 --> 00:00:12,166
+the streetlights flickered.
+
+9
+00:00:12,166 --> 00:00:14,092
+A passenger waved.
+
+10
+00:00:14,092 --> 00:00:15,376
+I waved back.
+
+11
+00:00:15,776 --> 00:00:17,274
+I didn't move.
+
+12
+00:00:17,274 --> 00:00:19,371
+The doors closed.
+
+13
+00:00:19,371 --> 00:00:21,168
+He kept waving.
+
+14
+00:00:21,168 --> 00:00:23,265
+His face was mine.
+
+15
+00:00:23,265 --> 00:00:25,511
+The bus only takes
+
+16
+00:00:25,511 --> 00:00:27,608
+the ones who wave.
+
+17
+00:00:28,008 --> 00:00:29,863
+It's outside.
+
+18
+00:00:29,863 --> 00:00:32,088
+Don't wave back.

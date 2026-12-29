@@ -1,7 +1,7 @@
 {
-  "episode_id": "in-this-town-hollowbrook-01",
+  "episode_id": "in-this-town-hollowbrook-last-bus",
   "series": "In This Town",
-  "title": "In This Town — Hollowbrook",
+  "title": "In This Town — The Last Bus",
   "fps": 30,
   "resolution": {
     "width": 1080,
@@ -11,115 +11,111 @@
   "rate": "-8%",
   "volume": "+0%",
   "vo_padding_sec": 0.4,
-  "lead_in_sec": 1.2,
-  "tail_sec": 1.4,
+  "lead_in_sec": 0.0,
+  "tail_sec": 0.6,
   "intro": {
     "kind": "intro",
+    "act": "hook",
     "title": "HOLLOWBROOK",
-    "vo_line": "Welcome to Hollowbrook. There are three rules. Break one, and the town keeps you.",
-    "subtitle_text": "HOLLOWBROOK\nThree rules. Never break them.",
+    "vo_line": "The bus waves back.",
+    "subtitle_text": "The bus\nwaves back.",
     "camera_preset": "cam_anchor_intro",
     "sfx_cues": [
       {
         "name": "ambient_hum",
         "file": "ambient_hum.mp3",
         "at": 0.0,
-        "volume": 0.35
+        "volume": 0.32
+      },
+      {
+        "name": "distant_horn",
+        "file": "distant_horn.mp3",
+        "at": 0.9,
+        "volume": 0.18
       }
     ]
   },
   "rules": [
     {
       "rule_id": "rule_01",
-      "title": "THE STREETLIGHTS",
+      "act": "escalation",
+      "title": "THE LAST BUS",
       "sign_model": "sign_rule_01",
-      "vo_line": "Rule one. In Hollowbrook, when the streetlights flicker three times, do not look at the sky. Walk home. Do not run. And never count the windows of the houses you pass.",
-      "subtitle_text": "RULE 01 — THE STREETLIGHTS\nThree flickers. Don't look up.",
+      "sign_text": "WAVE ONCE. NEVER BOARD.",
+      "vo_line": "In Hollowbrook, they said: wave once, never board. Last night, the streetlights flickered. A passenger waved. I waved back.",
+      "subtitle_text": "In Hollowbrook,\nthey said:\nwave once,\nnever board.\nLast night,\nthe streetlights flickered.\nA passenger waved.\nI waved back.",
       "camera_preset": "cam_anchor_01",
       "sfx_cues": [
         {
           "name": "ambient_hum",
           "file": "ambient_hum.mp3",
           "at": 0.0,
-          "volume": 0.35
+          "volume": 0.3
         },
         {
           "name": "streetlight_buzz",
           "file": "streetlight_buzz.mp3",
-          "at": 1.4,
-          "volume": 0.25
+          "at": 6.0,
+          "volume": 0.26
         },
-        {
-          "name": "bell_toll",
-          "file": "bell_toll.mp3",
-          "at": 8.2,
-          "volume": 0.45
-        }
-      ]
-    },
-    {
-      "rule_id": "rule_02",
-      "title": "THE 2:13 AM BUS",
-      "sign_model": "sign_rule_02",
-      "vo_line": "Rule two. In Hollowbrook, the last bus arrives at two thirteen A M. Its windows are painted black. If a passenger waves at you, wave back once. Never board.",
-      "subtitle_text": "RULE 02 — THE 2:13 AM BUS\nWave back once. Never board.",
-      "camera_preset": "cam_anchor_02",
-      "sfx_cues": [
         {
           "name": "bus_brake_hiss",
           "file": "bus_brake_hiss.mp3",
-          "at": 0.6,
-          "volume": 0.35
-        },
-        {
-          "name": "distant_horn",
-          "file": "distant_horn.mp3",
-          "at": 4.0,
+          "at": 9.5,
           "volume": 0.3
         }
       ]
     },
     {
-      "rule_id": "rule_03",
-      "title": "THE NEIGHBOR WHO KNOCKS",
-      "sign_model": "sign_rule_03",
-      "vo_line": "Rule three. If someone knocks after midnight, check the peephole. If they smile, do not open the door. If they wear your jacket, leave through the back. If the knocking stops... close your eyes.",
-      "subtitle_text": "RULE 03 — THE NEIGHBOR WHO KNOCKS\nIf they smile, don't open the door.",
-      "camera_preset": "cam_anchor_03",
+      "rule_id": "rule_02",
+      "act": "twist",
+      "title": "THE PASSENGER",
+      "sign_model": "sign_rule_02",
+      "sign_text": "THE BUS ONLY TAKES THE ONES WHO WAVE.",
+      "vo_line": "I didn't move. The doors closed. He kept waving. His face was mine. The bus only takes the ones who wave.",
+      "subtitle_text": "I didn't move.\nThe doors closed.\nHe kept waving.\nHis face was mine.\nThe bus only takes\nthe ones who wave.",
+      "camera_preset": "cam_anchor_02",
       "sfx_cues": [
         {
-          "name": "door_knock",
-          "file": "door_knock.mp3",
-          "at": 0.8,
-          "volume": 0.5
-        },
-        {
-          "name": "door_knock",
-          "file": "door_knock.mp3",
-          "at": 2.0,
-          "volume": 0.45
+          "name": "ambient_hum",
+          "file": "ambient_hum.mp3",
+          "at": 0.0,
+          "volume": 0.28
         },
         {
           "name": "door_creak",
           "file": "door_creak.mp3",
-          "at": 8.0,
-          "volume": 0.35
+          "at": 1.8,
+          "volume": 0.3
+        },
+        {
+          "name": "distant_horn",
+          "file": "distant_horn.mp3",
+          "at": 7.5,
+          "volume": 0.22
         }
       ]
     }
   ],
   "outro": {
     "kind": "outro",
-    "title": "STAY INDOORS",
-    "vo_line": "Follow the rules. Stay indoors. And remember... in Hollowbrook, you were already one of us.",
-    "subtitle_text": "STAY INDOORS\nYou were already one of us.",
+    "act": "cold_ending",
+    "title": "DON'T WAVE BACK",
+    "vo_line": "It's outside. Don't wave back.",
+    "subtitle_text": "It's outside.\nDon't wave back.",
     "camera_preset": "cam_anchor_outro",
     "sfx_cues": [
       {
+        "name": "ambient_hum",
+        "file": "ambient_hum.mp3",
+        "at": 0.0,
+        "volume": 0.3
+      },
+      {
         "name": "bell_toll",
         "file": "bell_toll.mp3",
-        "at": 0.4,
-        "volume": 0.3
+        "at": 0.5,
+        "volume": 0.28
       }
     ]
   }

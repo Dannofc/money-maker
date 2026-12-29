@@ -3,9 +3,12 @@
 
 Reads  : src/config/episode.json
 Writes : output/vo.mp3        (full VO timeline, silence-padded)
-         output/rules.srt     (burn-in subtitles, one cue per beat)
+         output/rules.srt     (burn-in subtitles: one 2–4 word cue per line of subtitle_text)
          output/timing.json   (exact beat timing for the Three.js timeline + Kaggle ffmpeg mux)
 
+Story rule: 4 acts in order — intro/hook, rule_01/escalation, rule_02/twist,
+outro/cold_ending — total runtime 25–35 s. Every line of subtitle_text is one
+short subtitle cue (2–4 words, max 36 chars), timed across the beat's VO window.
 Beat rule: every beat lasts exactly (VO duration + vo_padding_sec), default 0.4 s.
 Default voice: en-US-ChristopherNeural at rate -8% (override via episode.json or --voice/--rate).
 Requires: edge-tts (`pip install edge-tts`) and ffmpeg on PATH (or FFMPEG_BINARY).
@@ -19,6 +22,7 @@ import hashlib
 import json
 import math
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -109,6 +113,57 @@ def wrap_subtitle(text: str, width: int = SUBTITLE_WRAP_WIDTH) -> str:
                     wrapped[-1] = candidate
         lines.extend(wrapped or [raw_line])
     return "\n".join(lines)
+
+
+def parse_subtitle_cues(label: str, subtitle_text: str) -> list[str]:
+    """Split subtitle_text into short cues (one per line, 2–4 words, <= 36 chars)."""
+    cues = [line.strip() for line in subtitle_text.splitlines() if line.strip()]
+    if not cues:
+        raise ValueError(f"{label}: 'subtitle_text' wajib diisi.")
+    for cue in cues:
+        words = cue.split()
+        if not (2 <= len(words) <= 4):
+            raise ValueError(
+                f"{label}: subtitle cue {cue!r} punya {len(words)} kata; "
+                "wajib 2–4 kata per potongan cue."
+            )
+        if len(cue) > SUBTITLE_WRAP_WIDTH:
+            raise ValueError(
+                f"{label}: subtitle cue {cue!r} panjangnya {len(cue)} karakter; "
+                f"maksimal {SUBTITLE_WRAP_WIDTH}."
+            )
+    return cues
+
+
+def cue_windows(start: float, vo_duration: float, cues: list[str]) -> list[tuple[float, float, str]]:
+    """Time cues sequentially across the beat's VO window, weighted by cue length."""
+    weights = [max(1, len(re.sub(r"[^A-Za-z0-9]", "", cue))) for cue in cues]
+    total_weight = float(sum(weights))
+    windows: list[tuple[float, float, str]] = []
+    cursor = start
+    for index, (cue, weight) in enumerate(zip(cues, weights)):
+        if index == len(cues) - 1:
+            end = start + vo_duration
+        else:
+            end = cursor + vo_duration * (weight / total_weight)
+        windows.append((cursor, end, cue))
+        cursor = end
+    return windows
+
+
+def validate_story_structure(episode: dict[str, Any]) -> None:
+    """Enforce the 4-act viral story formula: hook -> escalation -> twist -> cold ending."""
+    intro = episode.get("intro")
+    rules = episode.get("rules")
+    outro = episode.get("outro")
+    if not isinstance(intro, dict) or intro.get("act") != "hook":
+        raise ValueError("episode.json wajib punya 'intro' dengan act 'hook' (Hook 0–3 dtk).")
+    if not isinstance(rules, list) or len(rules) != 2:
+        raise ValueError("episode.json wajib punya tepat 2 rules: Escalation lalu Twist.")
+    if [rule.get("act") for rule in rules if isinstance(rule, dict)] != ["escalation", "twist"]:
+        raise ValueError("rules wajib berurutan act 'escalation' lalu 'twist'.")
+    if not isinstance(outro, dict) or outro.get("act") != "cold_ending":
+        raise ValueError("episode.json wajib punya 'outro' dengan act 'cold_ending' (Cold Ending).")
 
 
 def collect_beats(episode: dict[str, Any]) -> list[dict[str, Any]]:
@@ -246,6 +301,7 @@ def build_episode(episode_path: Path, out_dir: Path, args: argparse.Namespace) -
     ffmpeg_bin = find_ffmpeg()
     ffprobe_bin = find_ffprobe(ffmpeg_bin)
     episode = json.loads(episode_path.read_text(encoding="utf-8"))
+    validate_story_structure(episode)
 
     fps = int(episode.get("fps", 30))
     resolution = episode.get("resolution", {})
@@ -306,9 +362,10 @@ def build_episode(episode_path: Path, out_dir: Path, args: argparse.Namespace) -
             pcm_chunks.append(silence(padding_samples))
             cursor = end_sample
 
-            subtitle_text = str(beat.get("subtitle_text") or beat["vo_line"])
-            srt_end = max(start + 0.3, end - SUBTITLE_TAIL_GAP_SEC)
-            srt_entries.append((start, srt_end, subtitle_text))
+            subtitle_text = str(beat.get("subtitle_text") or "").strip()
+            cues_text = parse_subtitle_cues(label, subtitle_text)
+            cue_entries = cue_windows(start, vo_duration, cues_text)
+            srt_entries.extend(cue_entries)
 
             cues: list[dict[str, Any]] = []
             for raw_cue in beat.get("sfx_cues") or []:
@@ -333,10 +390,15 @@ def build_episode(episode_path: Path, out_dir: Path, args: argparse.Namespace) -
                     "index": index,
                     "beat_id": label,
                     "kind": beat["kind"],
+                    "act": beat.get("act"),
                     "rule_id": beat.get("rule_id"),
                     "title": beat.get("title") or label,
                     "vo_line": beat["vo_line"],
                     "subtitle_text": subtitle_text,
+                    "subtitle_cues": [
+                        {"text": cue_text, "start": round(cue_start, 6), "end": round(cue_end, 6)}
+                        for cue_start, cue_end, cue_text in cue_entries
+                    ],
                     "camera_preset": beat.get("camera_preset") or "cam_anchor_01",
                     "sign_model": beat.get("sign_model"),
                     "start": round(start, 6),
@@ -352,6 +414,11 @@ def build_episode(episode_path: Path, out_dir: Path, args: argparse.Namespace) -
     pcm_chunks.append(silence(tail_samples))
     total_duration = total_samples / SAMPLE_RATE
     total_frames = math.ceil(total_samples * fps / SAMPLE_RATE)
+    if not (25.0 <= total_duration <= 35.0):
+        raise ValueError(
+            f"Total durasi {total_duration:.2f} dtk di luar rentang wajib 25–35 dtk. "
+            "Sesuaikan vo_line / lead_in_sec / tail_sec agar masuk rentang."
+        )
 
     # --- Write vo.mp3 (sample-accurate timeline) -----------------------------
     vo_mp3 = out_dir / "vo.mp3"

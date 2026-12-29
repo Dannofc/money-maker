@@ -7,11 +7,29 @@ export interface CameraPreset {
   fov: number;
   roll: number;
   dolly: number;
+  tilt: number;
+  shake: number;
+  drift: number;
+}
+
+export interface LampHandle {
+  light: THREE.PointLight | null;
+  bulb: THREE.MeshBasicMaterial;
+  glow: THREE.SpriteMaterial;
+  cone: THREE.ShaderMaterial | null;
+  pool: THREE.MeshBasicMaterial;
+  baseColor: THREE.Color;
+  baseIntensity: number;
+  seed: number;
+  flicker: boolean;
+  ruleLamp: boolean;
 }
 
 export interface Town {
   scene: THREE.Scene;
   presets: Record<string, CameraPreset>;
+  lamps: LampHandle[];
+  porchLight: LampHandle | null;
   applyModel(kind: 'character' | 'sign' | 'camera', key: string, object: THREE.Object3D): void;
   update(time: number, frame: number, info: BeatInfo): void;
 }
@@ -91,6 +109,47 @@ function makeRadialTexture(): THREE.CanvasTexture {
     g.addColorStop(1, 'rgba(255,255,255,0)');
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, w, h);
+  });
+}
+
+function makeBeamMaterial(color: THREE.Color, opacity: number): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uColor: { value: color.clone() },
+      uOpacity: { value: opacity },
+    },
+    vertexShader: /* glsl */ `
+      varying vec3 vNormalView;
+      varying vec3 vViewDir;
+      varying float vHeight;
+      void main() {
+        vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+        vNormalView = normalize(normalMatrix * normal);
+        vViewDir = normalize(-mvPosition.xyz);
+        vHeight = uv.y;
+        gl_Position = projectionMatrix * mvPosition;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uColor;
+      uniform float uOpacity;
+      varying vec3 vNormalView;
+      varying vec3 vViewDir;
+      varying float vHeight;
+      void main() {
+        float facing = abs(dot(normalize(vNormalView), normalize(vViewDir)));
+        float edge = smoothstep(0.0, 0.9, facing);
+        // uv.y = 0 at the lamp head (apex), 1 at the ground.
+        float vertical = pow(clamp(1.0 - vHeight, 0.0, 1.0), 1.15);
+        float alpha = uOpacity * edge * edge * (0.18 + 0.82 * vertical);
+        gl_FragColor = vec4(uColor * alpha, alpha);
+      }
+    `,
+    transparent: true,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    fog: false,
   });
 }
 
@@ -248,6 +307,154 @@ function makeMoonTexture(): THREE.CanvasTexture {
   });
 }
 
+function makeTownSignTexture(): THREE.CanvasTexture {
+  return canvasTexture(1024, 512, (ctx, w, h) => {
+    const rand = mulberry32(1313);
+    ctx.fillStyle = '#16231f';
+    ctx.fillRect(0, 0, w, h);
+    for (let i = 0; i < 90; i += 1) {
+      const x = rand() * w;
+      const y = rand() * h;
+      const r = 18 + rand() * 80;
+      const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+      g.addColorStop(0, `rgba(8,12,12,${0.06 + rand() * 0.12})`);
+      g.addColorStop(1, 'rgba(8,12,12,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(x - r, y - r, r * 2, r * 2);
+    }
+    for (let i = 0; i < 900; i += 1) {
+      ctx.fillStyle = `rgba(210,200,170,${rand() * 0.05})`;
+      ctx.fillRect(rand() * w, rand() * h, 1 + rand() * 3, 1 + rand() * 3);
+    }
+    ctx.strokeStyle = '#c9c1a8';
+    ctx.lineWidth = 12;
+    ctx.strokeRect(24, 24, w - 48, h - 48);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#d9d2bc';
+    ctx.font = 'bold 44px "Courier New", Courier, monospace';
+    ctx.fillText('WELCOME TO', w / 2, 102);
+
+    ctx.fillStyle = '#efe8d2';
+    let size = 132;
+    do {
+      ctx.font = `bold ${size}px "Courier New", Courier, monospace`;
+      size -= 4;
+    } while (ctx.measureText('HOLLOWBROOK').width > w - 140 && size > 48);
+    ctx.fillText('HOLLOWBROOK', w / 2, 236);
+
+    ctx.fillStyle = '#b7ae94';
+    ctx.font = 'bold 38px "Courier New", Courier, monospace';
+    ctx.fillText('POP. 1,213  ·  INC. 1913', w / 2, 356);
+
+    ctx.fillStyle = '#b3442f';
+    ctx.font = 'bold 34px "Courier New", Courier, monospace';
+    ctx.fillText('PLEASE DO NOT WAVE AFTER DARK', w / 2, 436);
+  });
+}
+
+function makeGroundTexture(): THREE.CanvasTexture {
+  const texture = canvasTexture(512, 512, (ctx, w, h) => {
+    const rand = mulberry32(90210);
+    const grid = 16;
+    const lattice = new Float32Array((grid + 1) * (grid + 1));
+    for (let i = 0; i < lattice.length; i += 1) lattice[i] = rand();
+    const valueNoise = (u: number, v: number): number => {
+      const gx = u * grid;
+      const gy = v * grid;
+      const ix = Math.floor(gx);
+      const iy = Math.floor(gy);
+      const x0 = ((ix % grid) + grid) % grid;
+      const y0 = ((iy % grid) + grid) % grid;
+      const x1 = (x0 + 1) % grid;
+      const y1 = (y0 + 1) % grid;
+      const fx = gx - ix;
+      const fy = gy - iy;
+      const sx = fx * fx * (3 - 2 * fx);
+      const sy = fy * fy * (3 - 2 * fy);
+      const a = lattice[y0 * (grid + 1) + x0];
+      const b = lattice[y0 * (grid + 1) + x1];
+      const c = lattice[y1 * (grid + 1) + x0];
+      const d = lattice[y1 * (grid + 1) + x1];
+      return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy;
+    };
+    const img = ctx.createImageData(w, h);
+    for (let y = 0; y < h; y += 1) {
+      for (let x = 0; x < w; x += 1) {
+        const u = x / w;
+        const v = y / h;
+        const octave =
+          valueNoise(u, v) * 0.52 + valueNoise(u * 3, v * 3) * 0.3 + valueNoise(u * 7, v * 7) * 0.18;
+        const grit = (rand() - 0.5) * 0.16;
+        const wet = rand() < 0.008 ? -0.2 : 0;
+        const level = Math.max(0, Math.min(1, 0.24 + octave * 0.55 + grit + wet));
+        const index = (y * w + x) * 4;
+        img.data[index] = Math.round(level * 190);
+        img.data[index + 1] = Math.round(level * 208);
+        img.data[index + 2] = Math.round(level * 232);
+        img.data[index + 3] = 255;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+    for (let i = 0; i < 64; i += 1) {
+      const x = rand() * w;
+      const y = rand() * h;
+      const r = 12 + rand() * 46;
+      const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+      g.addColorStop(0, `rgba(8,12,18,${0.08 + rand() * 0.12})`);
+      g.addColorStop(1, 'rgba(8,12,18,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(x - r, y - r, r * 2, r * 2);
+    }
+  });
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.RepeatWrapping;
+  texture.repeat.set(16, 16);
+  texture.anisotropy = 8;
+  return texture;
+}
+
+function makeAsphaltTexture(): THREE.CanvasTexture {
+  const texture = canvasTexture(256, 1024, (ctx, w, h) => {
+    const rand = mulberry32(4242);
+    const img = ctx.createImageData(w, h);
+    for (let y = 0; y < h; y += 1) {
+      for (let x = 0; x < w; x += 1) {
+        const streak =
+          Math.sin((y / h) * Math.PI * 8 + Math.sin((x / w) * Math.PI * 2) * 0.8) * 0.03;
+        const grit = (rand() - 0.5) * 0.16;
+        const patch = rand() < 0.004 ? 0.14 : 0;
+        const level = Math.max(0.05, Math.min(0.84, 0.32 + streak + grit + patch));
+        const idx = (y * w + x) * 4;
+        img.data[idx] = Math.round(level * 182);
+        img.data[idx + 1] = Math.round(level * 196);
+        img.data[idx + 2] = Math.round(level * 216);
+        img.data[idx + 3] = 255;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+    ctx.strokeStyle = 'rgba(4,6,9,0.45)';
+    for (let i = 0; i < 26; i += 1) {
+      ctx.lineWidth = 1 + rand() * 2.2;
+      ctx.beginPath();
+      let x = rand() * w;
+      let y = rand() * h;
+      ctx.moveTo(x, y);
+      for (let s = 0; s < 5; s += 1) {
+        x += (rand() - 0.5) * 70;
+        y += 16 + rand() * 54;
+        ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+  });
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.RepeatWrapping;
+  texture.repeat.set(1, 12);
+  texture.anisotropy = 8;
+  return texture;
+}
+
 /* -------------------------------------------------------------------------- */
 /* Flicker handles                                                            */
 /* -------------------------------------------------------------------------- */
@@ -258,19 +465,6 @@ interface WindowLight {
   seed: number;
 }
 
-interface LampHandle {
-  light: THREE.PointLight | null;
-  bulb: THREE.MeshBasicMaterial;
-  glow: THREE.SpriteMaterial;
-  cone: THREE.MeshBasicMaterial;
-  pool: THREE.MeshBasicMaterial;
-  baseColor: THREE.Color;
-  baseIntensity: number;
-  seed: number;
-  flicker: boolean;
-  ruleLamp: boolean;
-}
-
 /* -------------------------------------------------------------------------- */
 /* Scene builders                                                             */
 /* -------------------------------------------------------------------------- */
@@ -279,60 +473,102 @@ function createR6Fallback(): THREE.Group {
   const root = new THREE.Group();
   root.name = 'char_r6_rig_fallback';
 
-  const hoodie = new THREE.MeshStandardMaterial({ color: 0x2a2d34, roughness: 0.9 });
-  const pants = new THREE.MeshStandardMaterial({ color: 0x15171b, roughness: 0.95 });
-  const skin = new THREE.MeshStandardMaterial({
-    color: 0xa8a18d,
-    roughness: 0.78,
-    emissive: 0x17150f,
-    emissiveIntensity: 0.5,
+  const coat = new THREE.MeshStandardMaterial({
+    color: 0x0b1017,
+    roughness: 0.94,
+    metalness: 0.02,
+    emissive: 0x02060c,
+    emissiveIntensity: 0.55,
   });
-  const faceDark = new THREE.MeshBasicMaterial({ color: 0x050505 });
+  const cloth = new THREE.MeshStandardMaterial({
+    color: 0x070a0f,
+    roughness: 0.96,
+    metalness: 0.0,
+  });
+  const mask = new THREE.MeshStandardMaterial({
+    color: 0x8f8a7c,
+    roughness: 0.78,
+    metalness: 0.02,
+    emissive: 0x1c1510,
+    emissiveIntensity: 0.55,
+  });
+  const voidMat = new THREE.MeshBasicMaterial({ color: 0x010102 });
 
-  const torso = new THREE.Mesh(new THREE.BoxGeometry(1.05, 1.15, 0.5), hoodie);
-  torso.name = 'Torso';
-  torso.position.y = 1.48;
-  root.add(torso);
-
+  // Legs — dark tapered capsules.
+  const legGeo = new THREE.CapsuleGeometry(0.115, 0.46, 4, 10);
   for (const side of [-1, 1]) {
-    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.92, 0.44), pants);
+    const leg = new THREE.Mesh(legGeo, cloth);
     leg.name = side < 0 ? 'LeftLeg' : 'RightLeg';
-    leg.position.set(side * 0.27, 0.46, 0);
+    leg.position.set(side * 0.155, 0.42, 0);
     root.add(leg);
+    const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.12, 0.34), cloth);
+    shoe.position.set(side * 0.155, 0.06, 0.07);
+    root.add(shoe);
+  }
 
+  // Long dark coat silhouette.
+  const coatBody = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.4, 0.86, 12, 1), coat);
+  coatBody.scale.z = 0.64;
+  coatBody.position.y = 1.1;
+  root.add(coatBody);
+  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.24, 0.34, 5, 12), coat);
+  torso.scale.z = 0.66;
+  torso.position.y = 1.38;
+  root.add(torso);
+  const shoulders = new THREE.Mesh(new THREE.CapsuleGeometry(0.12, 0.44, 4, 10), coat);
+  shoulders.rotation.z = Math.PI / 2;
+  shoulders.position.y = 1.52;
+  root.add(shoulders);
+
+  // Arms + pale hands.
+  for (const side of [-1, 1]) {
     const armPivot = new THREE.Group();
     armPivot.name = side < 0 ? 'LeftArm' : 'RightArm';
-    armPivot.position.set(side * 0.74, 2.0, 0);
-    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.38, 1.12, 0.4), hoodie);
-    arm.position.y = -0.55;
+    armPivot.position.set(side * 0.36, 1.5, 0);
+    const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.085, 0.52, 4, 8), coat);
+    arm.position.y = -0.33;
     armPivot.add(arm);
-    const hand = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.22, 0.36), skin);
-    hand.position.y = -1.18;
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), mask);
+    hand.scale.set(0.85, 1.25, 0.7);
+    hand.position.y = -0.67;
     armPivot.add(hand);
+    armPivot.rotation.z = side * 0.06;
     root.add(armPivot);
   }
 
+  // Hood, pale mask face, hollow eyes.
   const headPivot = new THREE.Group();
   headPivot.name = 'Head';
-  headPivot.position.set(0, 2.06, 0);
-  const head = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.5, 18), skin);
-  head.position.y = 0.26;
-  headPivot.add(head);
-
-  // hollow eyes + too-wide smile
+  headPivot.position.set(0, 1.58, 0);
+  const hood = new THREE.Mesh(new THREE.SphereGeometry(0.235, 16, 12), coat);
+  hood.scale.set(1.02, 1.14, 0.96);
+  hood.position.y = 0.2;
+  headPivot.add(hood);
+  const face = new THREE.Mesh(new THREE.SphereGeometry(0.15, 16, 12), mask);
+  face.scale.set(0.9, 1.16, 0.52);
+  face.position.set(0, 0.19, 0.15);
+  headPivot.add(face);
   for (const side of [-1, 1]) {
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.052, 10, 8), faceDark);
-    eye.scale.set(1, 1.55, 0.35);
-    eye.position.set(side * 0.108, 0.335, 0.285);
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.036, 10, 8), voidMat);
+    eye.scale.set(1, 1.5, 0.4);
+    eye.position.set(side * 0.052, 0.225, 0.24);
     headPivot.add(eye);
   }
-  const smile = new THREE.Mesh(new THREE.TorusGeometry(0.152, 0.017, 6, 20, Math.PI), faceDark);
-  smile.rotation.z = Math.PI;
-  smile.scale.set(1.05, 0.5, 0.4);
-  smile.position.set(0, 0.25, 0.288);
-  headPivot.add(smile);
-
+  const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.012, 0.02), voidMat);
+  mouth.position.set(0, 0.12, 0.238);
+  headPivot.add(mouth);
   root.add(headPivot);
+
+  // Soft dark contact shadow.
+  const shadow = new THREE.Mesh(
+    new THREE.CircleGeometry(0.5, 20),
+    new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.5, depthWrite: false }),
+  );
+  shadow.rotation.x = -Math.PI / 2;
+  shadow.position.y = 0.045;
+  root.add(shadow);
+
+  root.scale.setScalar(0.9);
   return root;
 }
 
@@ -358,7 +594,15 @@ function createSignBoard(
   const texture = makeSignTexture(ruleId, title, body, series);
   const panel = new THREE.Mesh(
     new THREE.PlaneGeometry(1.54, 2.04),
-    new THREE.MeshBasicMaterial({ map: texture, color: 0xa7aca3 }),
+    new THREE.MeshStandardMaterial({
+      map: texture,
+      emissiveMap: texture,
+      emissive: 0xffe3bd,
+      emissiveIntensity: 0.3,
+      color: 0xcfc9bb,
+      roughness: 0.9,
+      metalness: 0.0,
+    }),
   );
   panel.position.set(0, 2.26, 0.012);
   group.add(panel);
@@ -410,27 +654,35 @@ function addPine(
 
 export function createTown(episode: EpisodeConfig): Town {
   const scene = new THREE.Scene();
-  const fogColor = new THREE.Color(0x0a0f16);
+  const fogColor = new THREE.Color(0x060b12);
   scene.background = fogColor;
-  scene.fog = new THREE.FogExp2(fogColor.getHex(), 0.024);
+  // Thick exponential fog swallows the far street and isolates the lit pools.
+  scene.fog = new THREE.FogExp2(fogColor.getHex(), 0.034);
 
   const radialTex = makeRadialTexture();
   // 4-sided cone pre-rotated so its square footprint is axis-aligned before scaling.
   const pyramidGeo = new THREE.ConeGeometry(1, 1, 4);
   pyramidGeo.rotateY(Math.PI / 4);
 
-  // --- Ambient / moon lighting --------------------------------------------
-  const hemi = new THREE.HemisphereLight(0x2a3c56, 0x05070a, 0.6);
+  // --- Cinematic night lighting: low ambient, cold moon key, warm sodium lamps ---
+  const hemi = new THREE.HemisphereLight(0x1b2b42, 0x020304, 0.28);
   scene.add(hemi);
-  const moonLight = new THREE.DirectionalLight(0x8ea8d8, 0.5);
-  moonLight.position.set(-10, 18, 12);
+  const moonLight = new THREE.DirectionalLight(0x7fa8ea, 1.5);
+  moonLight.position.set(-14, 24, 10);
+  moonLight.target.position.set(0, 0, -34);
   scene.add(moonLight);
+  scene.add(moonLight.target);
+  const rimLight = new THREE.DirectionalLight(0x35507a, 0.35);
+  rimLight.position.set(10, 8, -40);
+  rimLight.target.position.set(0, 2, -20);
+  scene.add(rimLight);
+  scene.add(rimLight.target);
 
   // --- Moon + halo ---------------------------------------------------------
   const moonPos = new THREE.Vector3(-13, 26, -72);
   const moon = new THREE.Mesh(
     new THREE.SphereGeometry(3.9, 24, 16),
-    new THREE.MeshBasicMaterial({ map: makeMoonTexture(), color: 0xaebbcb, fog: false }),
+    new THREE.MeshBasicMaterial({ map: makeMoonTexture(), color: 0xc3d2e6, fog: false }),
   );
   moon.position.copy(moonPos);
   scene.add(moon);
@@ -439,34 +691,47 @@ export function createTown(episode: EpisodeConfig): Town {
       map: radialTex,
       color: 0x8fa8cc,
       transparent: true,
-      opacity: 0.36,
+      opacity: 0.42,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
       fog: false,
     }),
   );
   moonHalo.position.copy(moonPos);
-  moonHalo.scale.set(34, 34, 1);
+  moonHalo.scale.set(38, 38, 1);
   scene.add(moonHalo);
 
-  // --- Ground, road, sidewalks --------------------------------------------
-  const groundMat = new THREE.MeshStandardMaterial({ color: 0x121617, roughness: 1 });
+  // --- Ground, road, sidewalks (procedural noise textures for depth) --------
+  const groundTex = makeGroundTexture();
+  const groundMat = new THREE.MeshStandardMaterial({
+    color: 0xd7deea,
+    map: groundTex,
+    bumpMap: groundTex,
+    bumpScale: 0.45,
+    roughness: 0.94,
+    metalness: 0.04,
+  });
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(260, 260), groundMat);
   ground.rotation.x = -Math.PI / 2;
   ground.position.set(0, 0, -45);
   scene.add(ground);
 
+  const asphaltTex = makeAsphaltTexture();
   const roadMat = new THREE.MeshStandardMaterial({
-    color: 0x0b0d10,
-    roughness: 0.52,
-    metalness: 0.18,
+    color: 0xc4ccda,
+    map: asphaltTex,
+    roughnessMap: asphaltTex,
+    bumpMap: asphaltTex,
+    bumpScale: 0.22,
+    roughness: 0.86,
+    metalness: 0.26,
   });
   const road = new THREE.Mesh(new THREE.PlaneGeometry(8, 190), roadMat);
   road.rotation.x = -Math.PI / 2;
   road.position.set(0, 0.02, -45);
   scene.add(road);
 
-  const sidewalkMat = new THREE.MeshStandardMaterial({ color: 0x22272b, roughness: 0.95 });
+  const sidewalkMat = new THREE.MeshStandardMaterial({ color: 0x1e242a, roughness: 0.92 });
   for (const side of [-1, 1]) {
     const walk = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.14, 190), sidewalkMat);
     walk.position.set(side * 5.2, 0.07, -45);
@@ -474,7 +739,7 @@ export function createTown(episode: EpisodeConfig): Town {
   }
 
   const dashGeo = new THREE.PlaneGeometry(0.15, 2.0);
-  const dashMat = new THREE.MeshStandardMaterial({ color: 0x8b8668, roughness: 0.8 });
+  const dashMat = new THREE.MeshStandardMaterial({ color: 0x6f6a52, roughness: 0.8 });
   for (let z = 14; z > -110; z -= 6.5) {
     const dash = new THREE.Mesh(dashGeo, dashMat);
     dash.rotation.x = -Math.PI / 2;
@@ -510,6 +775,19 @@ export function createTown(episode: EpisodeConfig): Town {
     roof.scale.set((width / 2 + 0.35) * Math.SQRT2, roofHeight, (depth / 2 + 0.35) * Math.SQRT2);
     roof.position.y = height + roofHeight / 2;
     group.add(roof);
+
+    // chimney + porch overhang break up the box silhouette against the fog
+    const chimney = new THREE.Mesh(new THREE.BoxGeometry(0.62, 1.5, 0.62), roofMat);
+    chimney.position.set((rand() - 0.5) * width * 0.5, height + roofHeight * 0.72, -depth * 0.16);
+    group.add(chimney);
+    const overhang = new THREE.Mesh(new THREE.BoxGeometry(width * 0.42, 0.14, 1.0), roofMat);
+    overhang.position.set(0, 2.62, depth / 2 + 0.48);
+    group.add(overhang);
+    for (const px of [-width * 0.19, width * 0.19]) {
+      const porchPost = new THREE.Mesh(new THREE.BoxGeometry(0.09, 2.62, 0.09), roofMat);
+      porchPost.position.set(px, 1.31, depth / 2 + 0.9);
+      group.add(porchPost);
+    }
 
     const palette = [0xffb469, 0xffc98a, 0x9bd7a3, 0xa9c6e8];
     const floors = height > 4.8 ? [1.75, 4.05] : [1.85];
@@ -647,7 +925,7 @@ export function createTown(episode: EpisodeConfig): Town {
     );
     lantern.position.set(0, 3.14, front + 0.38);
     group.add(lantern);
-    const porchColor = new THREE.Color(0xffb066);
+    const porchColor = new THREE.Color(0xffa64d);
     const bulbMat = new THREE.MeshBasicMaterial({ color: porchColor.clone() });
     const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.075, 12, 8), bulbMat);
     bulb.position.set(0, 3.08, front + 0.44);
@@ -678,21 +956,90 @@ export function createTown(episode: EpisodeConfig): Town {
 
     // world position of the porch bulb: local (0, 3.08, front + 0.44) -> (11.2 - (front+0.44), 3.08, -54.8)
     const bulbWorld = new THREE.Vector3(11.2 - (front + 0.44), 3.08, -54.8);
-    const light = new THREE.PointLight(porchColor.getHex(), 32, 16, 2);
+    const light = new THREE.PointLight(porchColor.getHex(), 38, 18, 2);
     light.position.copy(bulbWorld);
     scene.add(light);
     porchLight = {
       light,
       bulb: bulbMat,
       glow: glowMat,
-      cone: new THREE.MeshBasicMaterial(),
+      cone: null,
       pool: new THREE.MeshBasicMaterial(),
       baseColor: porchColor.clone(),
-      baseIntensity: 32,
+      baseIntensity: 38,
       seed: 42.42,
       flicker: true,
       ruleLamp: false,
     };
+  }
+
+  // --- Distant town silhouettes (rooftops, steeple, utility poles) -----------
+  const silhouetteMat = new THREE.MeshStandardMaterial({ color: 0x0b1119, roughness: 1, metalness: 0 });
+  const addSilhouetteBlock = (
+    x: number,
+    z: number,
+    width: number,
+    height: number,
+    depth: number,
+    roof = true,
+  ): void => {
+    const group = new THREE.Group();
+    const block = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), silhouetteMat);
+    block.position.y = height / 2;
+    group.add(block);
+    if (roof) {
+      const roofHeight = Math.min(width, depth) * 0.32;
+      const r = new THREE.Mesh(pyramidGeo, silhouetteMat);
+      r.scale.set((width / 2 + 0.2) * Math.SQRT2, roofHeight, (depth / 2 + 0.2) * Math.SQRT2);
+      r.position.y = height + roofHeight / 2;
+      group.add(r);
+    }
+    group.position.set(x, 0, z);
+    scene.add(group);
+  };
+
+  const skyline: Array<[number, number, number, number, number]> = [
+    [-19, -12, 9, 8.5, 8],
+    [-22, -33, 10, 11.5, 9],
+    [19.5, -19, 8.5, 9.5, 8],
+    [22, -44, 11, 12.5, 9],
+    [-18.5, -54, 9, 10.5, 8],
+    [18.5, -64, 10, 11, 9],
+    [-23, -74, 12, 13, 10],
+    [24, -82, 12, 12, 10],
+    [-8, -98, 13, 14, 10],
+    [7, -104, 14, 16, 11],
+  ];
+  for (const [sx, sz, sw, sh, sd] of skyline) addSilhouetteBlock(sx, sz, sw, sh, sd);
+
+  // Church steeple — Hollowbrook's landmark ghosting through the fog.
+  {
+    const steeple = new THREE.Group();
+    const tower = new THREE.Mesh(new THREE.BoxGeometry(3.0, 13.5, 3.0), silhouetteMat);
+    tower.position.y = 6.75;
+    steeple.add(tower);
+    const spire = new THREE.Mesh(new THREE.ConeGeometry(2.3, 7.5, 4), silhouetteMat);
+    spire.rotation.y = Math.PI / 4;
+    spire.position.y = 13.5 + 3.75;
+    steeple.add(spire);
+    steeple.position.set(-17.5, 0, -40.5);
+    scene.add(steeple);
+  }
+
+  // Utility poles with crossbars — bare vertical silhouettes along the road.
+  const poleMatSil = new THREE.MeshStandardMaterial({ color: 0x0a0f15, roughness: 0.95 });
+  for (const pz of [1.5, -20.5, -41.5, -63.5, -86.0]) {
+    const pole = new THREE.Group();
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.13, 8.2, 6), poleMatSil);
+    shaft.position.y = 4.1;
+    pole.add(shaft);
+    for (const cy of [7.45, 6.85]) {
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.09, 0.09), poleMatSil);
+      bar.position.y = cy;
+      pole.add(bar);
+    }
+    pole.position.set(6.75, 0, pz);
+    scene.add(pole);
   }
 
   // --- Street lamps ---------------------------------------------------------
@@ -704,7 +1051,7 @@ export function createTown(episode: EpisodeConfig): Town {
     flicker: boolean,
     ruleLamp: boolean,
     seed: number,
-    colorHex = 0xffb15c,
+    colorHex = 0xffa64d,
   ): void => {
     const poleMat = new THREE.MeshStandardMaterial({ color: 0x14171a, roughness: 0.6, metalness: 0.5 });
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.1, 4.7, 8), poleMat);
@@ -731,26 +1078,18 @@ export function createTown(episode: EpisodeConfig): Town {
       map: radialTex,
       color: baseColor.clone(),
       transparent: true,
-      opacity: 0.55,
+      opacity: 0.6,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
       fog: false,
     });
     const glow = new THREE.Sprite(glowMat);
-    glow.scale.set(2.8, 2.8, 1);
+    glow.scale.set(3.0, 3.0, 1);
     glow.position.set(headX, 4.45, z);
     scene.add(glow);
 
-    const coneMat = new THREE.MeshBasicMaterial({
-      color: baseColor.clone(),
-      transparent: true,
-      opacity: 0.032,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-      fog: true,
-    });
-    const cone = new THREE.Mesh(new THREE.ConeGeometry(2.7, 4.5, 20, 1, true), coneMat);
+    const coneMat = makeBeamMaterial(baseColor, 0.16);
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(2.9, 4.5, 24, 1, true), coneMat);
     cone.position.set(headX, 4.5 - 2.25, z);
     scene.add(cone);
 
@@ -758,7 +1097,7 @@ export function createTown(episode: EpisodeConfig): Town {
       map: radialTex,
       color: baseColor.clone(),
       transparent: true,
-      opacity: 0.34,
+      opacity: 0.4,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
       fog: true,
@@ -770,7 +1109,7 @@ export function createTown(episode: EpisodeConfig): Town {
 
     let light: THREE.PointLight | null = null;
     if (realLight) {
-      light = new THREE.PointLight(colorHex, 55, 26, 2);
+      light = new THREE.PointLight(colorHex, 68, 30, 2);
       light.position.set(headX, 4.35, z);
       scene.add(light);
     }
@@ -781,7 +1120,7 @@ export function createTown(episode: EpisodeConfig): Town {
       cone: coneMat,
       pool: poolMat,
       baseColor: baseColor.clone(),
-      baseIntensity: 55,
+      baseIntensity: 68,
       seed,
       flicker,
       ruleLamp,
@@ -791,7 +1130,7 @@ export function createTown(episode: EpisodeConfig): Town {
   addLamp(-3.7, -11.8, 1, true, true, true, 1.1); // rule 1 hero lamp
   addLamp(3.7, -17.6, -1, true, false, false, 2.3);
   addLamp(-3.7, -27.4, 1, true, true, false, 3.7);
-  addLamp(3.7, -38.8, -1, true, false, false, 4.9); // bus stop, behind sign 2
+  addLamp(3.7, -41.2, -1, true, false, false, 4.9); // bus stop lamp, mid-bus behind sign 2
   addLamp(-3.7, -43.0, 1, false, false, false, 5.2);
   addLamp(3.7, -57.8, -1, true, true, false, 6.6); // rule 3 sign
   addLamp(-3.7, -61.0, 1, false, false, false, 7.4);
@@ -812,7 +1151,7 @@ export function createTown(episode: EpisodeConfig): Town {
     const title = rule.title ?? `RULE ${String(index + 1).padStart(2, '0')}`;
     const subtitle = rule.subtitle_text ?? rule.vo_line;
     const parts = subtitle.split('\n');
-    const body = parts.length > 1 ? parts.slice(1).join(' ') : subtitle;
+    const body = rule.sign_text ?? (parts.length > 1 ? parts.slice(1).join(' ') : subtitle);
     const anchorSpec = signAnchors[index] ?? {
       x: index % 2 === 0 ? -4.38 : 4.3,
       z: -11.4 - index * 13.5,
@@ -839,6 +1178,7 @@ export function createTown(episode: EpisodeConfig): Town {
   // --- Bus stop + the 2:13 AM bus (Rule 2 set piece) ------------------------
   let waveArm: THREE.Group | null = null;
   let busSignMat: THREE.MeshBasicMaterial | null = null;
+  let busBeaconMat: THREE.MeshBasicMaterial | null = null;
   {
     // shelter on right sidewalk
     const shelter = new THREE.Group();
@@ -922,49 +1262,75 @@ export function createTown(episode: EpisodeConfig): Town {
       }
     }
 
-    // windshield (semi-transparent so silhouettes inside are barely visible)
+    // windshield (translucent dark glass so the passenger reads through it)
     const windshield = new THREE.Mesh(
       new THREE.PlaneGeometry(2.1, 1.15),
       new THREE.MeshStandardMaterial({
-        color: 0x020304,
+        color: 0x03070c,
         roughness: 0.12,
-        metalness: 0.65,
+        metalness: 0.55,
         transparent: true,
-        opacity: 0.72,
+        opacity: 0.3,
       }),
     );
-    windshield.position.set(busX, 2.08, busFrontZ + 0.015);
+    windshield.position.set(busX, 2.08, busFrontZ + 0.13);
     bus.add(windshield);
 
-    // destination blind
+    // destination blind — stays legible as a distant amber beacon through fog
     const destTex = makeBusDestinationTexture();
-    busSignMat = new THREE.MeshBasicMaterial({ map: destTex, color: 0xcaa46a });
+    busSignMat = new THREE.MeshBasicMaterial({ map: destTex, color: 0xcaa46a, fog: false });
     const dest = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 0.36), busSignMat);
-    dest.position.set(busX, 2.82, busFrontZ + 0.03);
+    dest.position.set(busX, 2.82, busFrontZ + 0.145);
     bus.add(dest);
+    // Warm halo plane coplanar with the bus front (a camera-facing sprite
+    // would clip diagonally against the bus front under depth testing).
+    busBeaconMat = new THREE.MeshBasicMaterial({
+      map: radialTex,
+      color: 0xffb648,
+      transparent: true,
+      opacity: 0.3,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      fog: false,
+    });
+    const beacon = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 2.6), busBeaconMat);
+    beacon.position.set(busX, 2.82, busFrontZ + 0.16);
+    bus.add(beacon);
 
-    // dim headlights (mostly off, just pale glass)
-    const lampGlass = new THREE.MeshBasicMaterial({ color: 0x5b5d55 });
+    // dim headlights (switched off — just dark glass, never outshine the face)
+    const lampGlass = new THREE.MeshBasicMaterial({ color: 0x22262a });
     for (const lx of [busX - 0.85, busX + 0.85]) {
       const headlight = new THREE.Mesh(new THREE.CircleGeometry(0.15, 14), lampGlass);
-      headlight.position.set(lx, 0.95, busFrontZ + 0.02);
+      headlight.position.set(lx, 0.95, busFrontZ + 0.14);
       bus.add(headlight);
     }
 
-    // pale face + waving hand behind the glass
-    const paleMat = new THREE.MeshBasicMaterial({ color: 0xbab4a2 });
-    const face = new THREE.Mesh(new THREE.SphereGeometry(0.16, 14, 10), paleMat);
-    face.scale.set(0.9, 1.15, 0.5);
-    face.position.set(busX - 0.45, 2.12, busFrontZ - 0.22);
-    bus.add(face);
+    // pale face (with hollow eyes) + waving hand pressed against the glass
+    const paleMat = new THREE.MeshBasicMaterial({ color: 0xa9a393, fog: false });
+    const faceGroup = new THREE.Group();
+    faceGroup.position.set(busX - 0.45, 2.14, busFrontZ + 0.035);
+    const face = new THREE.Mesh(new THREE.SphereGeometry(0.18, 16, 12), paleMat);
+    face.scale.set(0.78, 1.26, 0.44);
+    faceGroup.add(face);
+    const eyeMat = new THREE.MeshBasicMaterial({ color: 0x020203, fog: false });
+    for (const ex of [-0.054, 0.054]) {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.03, 10, 8), eyeMat);
+      eye.scale.set(1, 1.9, 0.35);
+      eye.position.set(ex, 0.045, 0.078);
+      faceGroup.add(eye);
+    }
+    const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.105, 0.012, 0.02), eyeMat);
+    mouth.position.set(0, -0.095, 0.072);
+    faceGroup.add(mouth);
+    bus.add(faceGroup);
 
     waveArm = new THREE.Group();
-    waveArm.position.set(busX + 0.38, 1.72, busFrontZ - 0.2);
+    waveArm.position.set(busX + 0.4, 1.7, busFrontZ + 0.05);
     const upperArm = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.52, 0.06), paleMat);
     upperArm.position.y = 0.26;
     waveArm.add(upperArm);
-    const palm = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.18, 0.06), paleMat);
-    palm.position.y = 0.58;
+    const palm = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.19, 0.06), paleMat);
+    palm.position.y = 0.59;
     waveArm.add(palm);
     bus.add(waveArm);
 
@@ -981,6 +1347,34 @@ export function createTown(episode: EpisodeConfig): Town {
       bus.add(sideWin);
     }
     scene.add(bus);
+  }
+
+  // --- Town entrance sign ("WELCOME TO HOLLOWBROOK") -------------------------
+  {
+    const townSign = new THREE.Group();
+    const woodMat = new THREE.MeshStandardMaterial({ color: 0x14110d, roughness: 0.9 });
+    const signTex = makeTownSignTexture();
+    const board = new THREE.Mesh(
+      new THREE.BoxGeometry(2.6, 1.3, 0.09),
+      new THREE.MeshStandardMaterial({
+        map: signTex,
+        emissiveMap: signTex,
+        emissive: 0xffe3bd,
+        emissiveIntensity: 0.32,
+        color: 0xd8d2c0,
+        roughness: 0.88,
+      }),
+    );
+    board.position.set(0, 2.45, 0);
+    townSign.add(board);
+    for (const px of [-0.98, 0.98]) {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.11, 3.05, 0.11), woodMat);
+      post.position.set(px, 1.52, -0.05);
+      townSign.add(post);
+    }
+    townSign.position.set(4.15, 0, -12.8);
+    townSign.rotation.y = -0.16;
+    scene.add(townSign);
   }
 
   // --- Distant pines for skyline depth --------------------------------------
@@ -1031,83 +1425,116 @@ export function createTown(episode: EpisodeConfig): Town {
   let characterHead: THREE.Object3D | null = fallbackChar.getObjectByName('Head') ?? null;
 
   // --- Camera presets --------------------------------------------------------
+  // dolly: push-in speed (m/s), tilt: low-angle tilt travel (m), shake: handheld
+  // multiplier, drift: lateral drift travel (m) across the beat.
   const presets: Record<string, CameraPreset> = {
     cam_anchor_intro: {
       position: new THREE.Vector3(0.6, 1.9, 9.2),
       target: new THREE.Vector3(0.2, 3.1, -18.0),
       fov: 66,
       roll: 0.0,
-      dolly: 0.12,
+      dolly: 0.14,
+      tilt: 0.12,
+      shake: 0.55,
+      drift: 0.18,
     },
     cam_anchor_01: {
       position: new THREE.Vector3(-2.7, 1.55, -5.4),
       target: new THREE.Vector3(-3.35, 2.02, -12.0),
       fov: 64,
       roll: 0.015,
-      dolly: 0.05,
+      dolly: 0.075,
+      tilt: 0.24,
+      shake: 0.8,
+      drift: 0.14,
     },
     cam_anchor_02: {
       position: new THREE.Vector3(1.2, 1.5, -27.5),
       target: new THREE.Vector3(1.9, 2.0, -34.5),
       fov: 64,
       roll: -0.02,
-      dolly: 0.05,
+      dolly: 0.07,
+      tilt: 0.22,
+      shake: 1.0,
+      drift: 0.16,
     },
     cam_anchor_03: {
       position: new THREE.Vector3(1.8, 1.55, -47.8),
       target: new THREE.Vector3(5.0, 1.95, -54.6),
       fov: 64,
       roll: 0.018,
-      dolly: 0.05,
+      dolly: 0.06,
+      tilt: 0.2,
+      shake: 0.8,
+      drift: 0.12,
     },
     cam_anchor_outro: {
-      position: new THREE.Vector3(0.3, 4.2, 2.0),
-      target: new THREE.Vector3(0.3, 1.3, -18.0),
+      position: new THREE.Vector3(1.5, 4.2, 2.0),
+      target: new THREE.Vector3(1.5, 1.3, -18.0),
       fov: 62,
       roll: -0.012,
-      dolly: 0.32,
+      dolly: 0.38,
+      tilt: 0.16,
+      shake: 0.7,
+      drift: 0.1,
     },
   };
 
   const characterSpots: Record<string, { x: number; z: number; rotY: number }> = {
-    cam_anchor_intro: { x: 0.5, z: -21.5, rotY: 0 },
+    cam_anchor_intro: { x: 0.5, z: -17.5, rotY: 0 },
     cam_anchor_01: { x: -0.9, z: -16.8, rotY: -0.157 },
     cam_anchor_02: { x: 0.7, z: -35.4, rotY: 2.95 },
     cam_anchor_03: { x: 5.35, z: -54.0, rotY: -0.52 },
-    cam_anchor_outro: { x: 0.4, z: -8.0, rotY: 0 },
+    cam_anchor_outro: { x: -0.35, z: -7.6, rotY: 0 },
   };
+
+  const fallbackRightArm = fallbackChar.getObjectByName('RightArm') ?? null;
+  const fallbackLeftArm = fallbackChar.getObjectByName('LeftArm') ?? null;
 
   // --- Per-frame update ------------------------------------------------------
   const update = (time: number, _frame: number, info: BeatInfo): void => {
-    // lamps
+    // lamps — subtle continuous sodium flicker + deterministic stutter bursts
+    const flickerBeat = info.kind === 'rule' && info.ruleId === 'rule_01';
+    const fl = info.local;
+    const stutterBase = flickerBeat
+      ? pulse(fl, 6.05, 0.12) +
+        pulse(fl, 6.55, 0.1) +
+        pulse(fl, 7.05, 0.14) +
+        pulse(fl, 7.7, 0.1) +
+        pulse(fl, 8.35, 0.16) +
+        pulse(fl, 9.0, 0.12)
+      : 0;
     for (const lamp of lamps) {
-      let f = 1;
+      let f =
+        0.94 +
+        0.04 * Math.sin(time * 13.3 + lamp.seed * 5.1) +
+        0.02 * Math.sin(time * 27.1 + lamp.seed * 2.3);
       if (lamp.flicker) {
         const bucket = Math.floor(time * 9.0 + lamp.seed * 3.1);
         const n = hash1(bucket * 1.37 + lamp.seed * 7.13);
-        if (n > 0.84) f *= 0.3 + 0.35 * hash1(time * 31.0 + lamp.seed);
+        if (n > 0.86) f *= 0.34 + 0.32 * hash1(time * 31.0 + lamp.seed);
       }
-      if (lamp.ruleLamp && info.kind === 'rule' && info.ruleId === 'rule_01') {
-        const l = info.local;
-        const triple = pulse(l, 1.55, 0.1) + pulse(l, 2.0, 0.08) + pulse(l, 2.45, 0.11);
-        f *= Math.max(0.06, 1 - 0.88 * Math.min(1, triple));
+      if (flickerBeat) {
+        const jitter = hash1(Math.floor(fl * 14.0) * 1.71 + lamp.seed * 9.7);
+        const burst = Math.min(1, stutterBase) * (0.35 + 0.65 * jitter) * (lamp.ruleLamp ? 1 : 0.55);
+        f *= Math.max(0.05, 1 - 0.92 * burst);
       }
       if (lamp.light) lamp.light.intensity = lamp.baseIntensity * f;
-      lamp.bulb.color.copy(lamp.baseColor).multiplyScalar(0.25 + 0.75 * f);
-      lamp.glow.opacity = 0.55 * f;
-      lamp.cone.opacity = 0.032 * f;
-      lamp.pool.opacity = 0.34 * f;
+      lamp.bulb.color.copy(lamp.baseColor).multiplyScalar(0.22 + 0.9 * f);
+      lamp.glow.opacity = 0.6 * f;
+      if (lamp.cone) lamp.cone.uniforms.uOpacity.value = 0.16 * f;
+      lamp.pool.opacity = 0.4 * f;
     }
 
     // porch light
     if (porchLight) {
       const bucket = Math.floor(time * 7.0 + 2.2);
-      let f = 0.86 + 0.14 * hash1(bucket * 2.11 + 0.7);
-      if (hash1(bucket * 1.73 + 5.1) > 0.8) f *= 0.28;
-      if (info.kind === 'rule' && info.ruleId === 'rule_03') {
+      let f = 0.88 + 0.12 * hash1(bucket * 2.11 + 0.7);
+      if (hash1(bucket * 1.73 + 5.1) > 0.82) f *= 0.34;
+      if (info.kind === 'rule' && info.ruleId === 'rule_02') {
         const l = info.local;
-        const knockPulse = pulse(l, 0.95, 0.09) + pulse(l, 2.15, 0.09) + pulse(l, 7.2, 0.4);
-        f *= Math.max(0.15, 1 - 0.6 * Math.min(1, knockPulse));
+        const twistPulse = pulse(l, 5.6, 0.12) + pulse(l, 6.3, 0.1) + pulse(l, 7.1, 0.2);
+        f *= Math.max(0.12, 1 - 0.55 * Math.min(1, twistPulse));
       }
       if (porchLight.light) porchLight.light.intensity = porchLight.baseIntensity * f;
       porchLight.bulb.color.copy(porchLight.baseColor).multiplyScalar(0.25 + 0.75 * f);
@@ -1130,10 +1557,12 @@ export function createTown(episode: EpisodeConfig): Town {
 
     // bus waving passenger + destination flicker
     if (waveArm) {
-      const beatWave =
-        info.kind === 'rule' && info.ruleId === 'rule_02'
-          ? 0.55 + 0.45 * Math.min(1, Math.max(0, (info.local - 4.0) / 2.0))
-          : 0.55;
+      let beatWave = 0.55;
+      if (info.kind === 'rule' && info.ruleId === 'rule_01') {
+        beatWave = 0.4 + 0.6 * Math.min(1, Math.max(0, (info.local - 8.6) / 1.2));
+      } else if (info.kind === 'rule' && info.ruleId === 'rule_02') {
+        beatWave = 0.7 + 0.3 * Math.min(1, Math.max(0, info.local / 1.5));
+      }
       waveArm.rotation.z = -0.2 + Math.sin(time * 2.7) * 0.55 * beatWave;
       waveArm.rotation.x = 0.12 * Math.sin(time * 1.9 + 0.6);
     }
@@ -1141,8 +1570,11 @@ export function createTown(episode: EpisodeConfig): Town {
       const s = 0.85 + 0.15 * hash1(Math.floor(time * 5.0) * 1.7 + 4.4);
       busSignMat.color.setRGB(0.79 * s, 0.64 * s, 0.41 * s);
     }
+    if (busBeaconMat) {
+      busBeaconMat.opacity = 0.3 + 0.08 * Math.sin(time * 1.7 + 0.4);
+    }
 
-    // character placement + idle / twitch animation
+    // character placement + idle / twitch / raised-arm wave animation
     const spot = characterSpots[info.cameraPreset] ?? characterSpots.cam_anchor_01;
     characterRoot.position.set(spot.x, 0, spot.z);
     characterRoot.rotation.y = spot.rotY;
@@ -1155,6 +1587,22 @@ export function createTown(episode: EpisodeConfig): Town {
     } else {
       characterRoot.rotation.z = 0.008 * Math.sin(time * 0.8);
     }
+
+    // Fallback silhouette raises its right arm when the narrator waves back and
+    // keeps it frozen there through the twist, then lets it drop in the outro.
+    let waveRaise = 0;
+    if (info.kind === 'rule' && info.ruleId === 'rule_01') {
+      waveRaise = Math.min(1, Math.max(0, (info.local - 10.75) / 0.55));
+    } else if (info.kind === 'rule' && info.ruleId === 'rule_02') {
+      waveRaise = 1;
+    }
+    waveRaise = waveRaise * waveRaise * (3 - 2 * waveRaise);
+    if (fallbackRightArm && fallbackChar.visible) {
+      const wave = Math.sin(time * 3.4) * (0.12 + 0.1 * waveRaise);
+      fallbackRightArm.rotation.z = 0.06 + waveRaise * (2.35 + wave);
+      fallbackRightArm.rotation.x = waveRaise * 0.35 + 0.05 * Math.sin(time * 1.3);
+    }
+    if (fallbackLeftArm) fallbackLeftArm.rotation.z = -0.06;
   };
 
   // --- Optional GLB injection -------------------------------------------------
@@ -1189,9 +1637,12 @@ export function createTown(episode: EpisodeConfig): Town {
       target: position.clone().add(forward),
       fov: existing?.fov ?? 64,
       roll: existing?.roll ?? 0,
-      dolly: existing?.dolly ?? 0.05,
+      dolly: existing?.dolly ?? 0.055,
+      tilt: existing?.tilt ?? 0.16,
+      shake: existing?.shake ?? 1,
+      drift: existing?.drift ?? 0.1,
     };
   };
 
-  return { scene, presets, applyModel, update };
+  return { scene, presets, lamps, porchLight, applyModel, update };
 }

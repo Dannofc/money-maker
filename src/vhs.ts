@@ -61,11 +61,15 @@ export const VHSShader = {
       col.r = mix(col.r, texture2D(tDiffuse, uv + ca * 4.0 + vec2(0.004, 0.0)).r, uGlitch * 0.32);
       col.b = mix(col.b, texture2D(tDiffuse, uv - ca * 4.0 - vec2(0.004, 0.0)).b, uGlitch * 0.32);
 
-      // --- Color grading: washed out, cold, lifted blacks ------------------
+      // --- Cinematic color grade: cold shadows, warm highlights, S-curve ---
       float luma = dot(col, vec3(0.299, 0.587, 0.114));
-      col = mix(vec3(luma), col, 0.78);
-      col *= vec3(0.90, 0.97, 1.02);
-      col = col * 0.94 + vec3(0.012, 0.016, 0.020);
+      col = mix(vec3(luma), col, 0.86);
+      vec3 shadowTint = vec3(0.86, 0.96, 1.12);
+      vec3 highlightTint = vec3(1.08, 1.01, 0.92);
+      col *= mix(shadowTint, highlightTint, smoothstep(0.06, 0.66, luma));
+      col = clamp(col, 0.0, 1.0);
+      col = mix(col, col * col * (3.0 - 2.0 * col), 0.38);
+      col = col * 0.985 + vec3(0.006, 0.010, 0.014);
 
       // --- Scanlines + rolling tracking band + head-switching noise --------
       float scan = 0.955 + 0.045 * sin(gl_FragCoord.y * 1.5707963);

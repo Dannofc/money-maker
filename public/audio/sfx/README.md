@@ -17,13 +17,15 @@ Missing files are reported in the log and skipped — the render still succeeds 
 
 | File | Cue name | Where it plays | Suggested sound |
 | --- | --- | --- | --- |
-| `ambient_hum.mp3` | `ambient_hum` | Intro and rule 01 (from beat start) | Low night wind / electrical hum, loopable |
-| `streetlight_buzz.mp3` | `streetlight_buzz` | Rule 01 at +1.4 s | Fluorescent/streetlight buzz, crackle |
-| `bell_toll.mp3` | `bell_toll` | Rule 01 at +8.2 s, outro at +0.4 s | Distant church/fog bell, single slow toll |
-| `bus_brake_hiss.mp3` | `bus_brake_hiss` | Rule 02 at +0.6 s | Air brake hiss, heavy vehicle stopping |
-| `distant_horn.mp3` | `distant_horn` | Rule 02 at +4.0 s | Faraway bus horn / low horn swell |
-| `door_knock.mp3` | `door_knock` | Rule 03 at +0.8 s and +2.0 s | Three slow knocks on a wooden door |
-| `door_creak.mp3` | `door_creak` | Rule 03 at +8.0 s | Slow hinge creak / door movement |
+| `ambient_hum.mp3` | `ambient_hum` | Intro, rule 01 and outro (from beat start) | Low night wind / electrical hum, loopable |
+| `streetlight_buzz.mp3` | `streetlight_buzz` | Rule 01 at +6.0 s (lamp stutter) | Fluorescent/streetlight buzz, crackle |
+| `bus_brake_hiss.mp3` | `bus_brake_hiss` | Rule 01 at +9.5 s | Air brake hiss, heavy vehicle stopping |
+| `distant_horn.mp3` | `distant_horn` | Rule 02 at +7.5 s | Faraway bus horn / low horn swell |
+| `door_creak.mp3` | `door_creak` | Rule 02 at +1.8 s | Slow hinge creak / door movement (bus doors closing) |
+| `bell_toll.mp3` | `bell_toll` | Optional (any beat) | Distant church/fog bell, single slow toll |
+| `door_knock.mp3` | `door_knock` | Optional (any beat) | Three slow knocks on a wooden door |
+
+Exact `at` timestamps for the current episode live in `src/config/episode.json` (and `abs_at` in `output/timing.json`).
 
 Adding a new cue: add an entry to the beat's `sfx_cues` in `src/config/episode.json`
 (`name`, `file`, `at` in seconds relative to the beat start, `volume` 0.0–1.0+), then run

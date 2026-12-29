@@ -40,7 +40,7 @@ commits + pushes, pushes the Kaggle kernel, and prints the monitoring/download c
 
 | Path | Purpose |
 | --- | --- |
-| `src/config/episode.json` | Episode: intro + 3 weird rules + outro with `rule_id`, `vo_line`, `subtitle_text`, `camera_preset`, `sfx_cues` |
+| `src/config/episode.json` | Episode: 4-act story (hook `intro` → `rule_01` escalation → `rule_02` twist → `outro` cold ending) with `act`, `title`, `vo_line`, 2–4-word `subtitle_text` cues, `sign_text`, `camera_preset`, `sfx_cues` |
 | `src/main.ts` | Three.js boot, GLB loading with fallbacks, timeline, VHS post-processing, deterministic `window.renderFrame(frameIndex, totalFrames)` |
 | `src/town.ts` | Procedural foggy night town: lamps, houses, rule signs, 2:13 AM bus, porch, character fallback, camera presets, GLB injection |
 | `src/vhs.ts` | VHS shader pass (grain, vignette, scanlines, chromatic aberration, glitch bursts) |
@@ -62,3 +62,6 @@ commits + pushes, pushes the Kaggle kernel, and prints the monitoring/download c
 - Missing GLB/SFX assets are optional: procedural 3D fallbacks and VO-only audio keep the pipeline working.
 - `DEFAULT_REPO_URL` / `REPO_BRANCH` live in the `config` cell of the notebook (Kaggle metadata has no env-var
   field). Keep them in sync with `git remote get-url origin` and the pushed branch.
+- Every episode is a 4-act story in **Hollowbrook** (25–35 s total); `gen_vo_srt.py` enforces the 4-act order,
+  the 2–4-word subtitle cues, and the runtime window.
+- Current episode: *In This Town — The Last Bus* (`in-this-town-hollowbrook-last-bus`), 33.09 s, 993 frames.

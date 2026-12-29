@@ -7,9 +7,11 @@ export interface SfxCueConfig {
 
 export interface BeatConfig {
   kind?: string;
+  act?: string;
   rule_id?: string;
   title?: string;
   sign_model?: string;
+  sign_text?: string;
   vo_line: string;
   subtitle_text?: string;
   camera_preset?: string;
@@ -41,14 +43,22 @@ export interface SfxCueTiming {
   volume: number;
 }
 
+export interface SubtitleCueTiming {
+  text: string;
+  start: number;
+  end: number;
+}
+
 export interface BeatTiming {
   index: number;
   beat_id: string;
   kind: 'intro' | 'rule' | 'outro' | string;
+  act?: string | null;
   rule_id: string | null;
   title: string;
   vo_line: string;
   subtitle_text: string;
+  subtitle_cues?: SubtitleCueTiming[];
   camera_preset: string;
   sign_model: string | null;
   start: number;
@@ -81,10 +91,12 @@ export interface Timing {
 export interface BeatInfo {
   index: number;
   kind: string;
+  act: string;
   beatId: string;
   ruleId: string | null;
   cameraPreset: string;
   local: number;
+  beatDuration: number;
   ruleIndex: number;
 }
 
