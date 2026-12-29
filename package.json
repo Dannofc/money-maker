@@ -1,0 +1,24 @@
+{
+  "name": "in-this-town-pipeline",
+  "private": true,
+  "version": "1.0.0",
+  "description": "In This Town — analog horror / weird rules vertical video pipeline (OpenCode + Kaggle GPU render)",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "vo": "python scripts/gen_vo_srt.py"
+  },
+  "dependencies": {
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.188.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  }
+}
