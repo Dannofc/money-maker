@@ -1,23 +1,23 @@
 {
-  "episode_id": "in-this-town-ep001",
+  "episode_id": "in-this-town-hollowbrook-01",
   "series": "In This Town",
-  "title": "In This Town — Three Rules",
+  "title": "In This Town — Hollowbrook",
   "fps": 30,
   "resolution": {
     "width": 1080,
     "height": 1920
   },
-  "voice": "en-US-GuyNeural",
-  "rate": "-4%",
+  "voice": "en-US-ChristopherNeural",
+  "rate": "-8%",
   "volume": "+0%",
   "vo_padding_sec": 0.4,
   "lead_in_sec": 1.2,
   "tail_sec": 1.4,
   "intro": {
     "kind": "intro",
-    "title": "IN THIS TOWN",
-    "vo_line": "In this town, we follow the rules. There are three you must never break.",
-    "subtitle_text": "IN THIS TOWN\nThere are three rules you must never break.",
+    "title": "HOLLOWBROOK",
+    "vo_line": "Welcome to Hollowbrook. There are three rules. Break one, and the town keeps you.",
+    "subtitle_text": "HOLLOWBROOK\nThree rules. Never break them.",
     "camera_preset": "cam_anchor_intro",
     "sfx_cues": [
       {
@@ -33,8 +33,8 @@
       "rule_id": "rule_01",
       "title": "THE STREETLIGHTS",
       "sign_model": "sign_rule_01",
-      "vo_line": "Rule one. When the streetlights flicker three times, do not look at the sky. Walk home. Do not run. And never count the windows of the houses you pass.",
-      "subtitle_text": "RULE 01 — THE STREETLIGHTS\nWhen the streetlights flicker three times, do not look at the sky. Walk home. Do not run. And never count the windows of the houses you pass.",
+      "vo_line": "Rule one. In Hollowbrook, when the streetlights flicker three times, do not look at the sky. Walk home. Do not run. And never count the windows of the houses you pass.",
+      "subtitle_text": "RULE 01 — THE STREETLIGHTS\nThree flickers. Don't look up.",
       "camera_preset": "cam_anchor_01",
       "sfx_cues": [
         {
@@ -61,8 +61,8 @@
       "rule_id": "rule_02",
       "title": "THE 2:13 AM BUS",
       "sign_model": "sign_rule_02",
-      "vo_line": "Rule two. The last bus arrives at two thirteen A M. Its windows are painted black. If a passenger waves at you from inside, wave back once. Never board.",
-      "subtitle_text": "RULE 02 — THE 2:13 AM BUS\nLast bus arrives at 2:13 AM. Its windows are painted black. If a passenger waves at you, wave back once. Never board.",
+      "vo_line": "Rule two. In Hollowbrook, the last bus arrives at two thirteen A M. Its windows are painted black. If a passenger waves at you, wave back once. Never board.",
+      "subtitle_text": "RULE 02 — THE 2:13 AM BUS\nWave back once. Never board.",
       "camera_preset": "cam_anchor_02",
       "sfx_cues": [
         {
@@ -83,8 +83,8 @@
       "rule_id": "rule_03",
       "title": "THE NEIGHBOR WHO KNOCKS",
       "sign_model": "sign_rule_03",
-      "vo_line": "Rule three. If someone knocks on your door after midnight, look through the peephole. If they are smiling, do not open the door. If they are wearing your jacket, leave through the back. And if the knocking stops... close your eyes.",
-      "subtitle_text": "RULE 03 — THE NEIGHBOR WHO KNOCKS\nIf someone knocks after midnight, check the peephole. If they smile, do not open the door. If they wear your jacket, leave through the back. If the knocking stops... close your eyes.",
+      "vo_line": "Rule three. If someone knocks after midnight, check the peephole. If they smile, do not open the door. If they wear your jacket, leave through the back. If the knocking stops... close your eyes.",
+      "subtitle_text": "RULE 03 — THE NEIGHBOR WHO KNOCKS\nIf they smile, don't open the door.",
       "camera_preset": "cam_anchor_03",
       "sfx_cues": [
         {
@@ -111,8 +111,8 @@
   "outro": {
     "kind": "outro",
     "title": "STAY INDOORS",
-    "vo_line": "Follow the rules. Stay indoors. And remember... you were already one of us.",
-    "subtitle_text": "Follow the rules. Stay indoors.\nAnd remember... you were already one of us.",
+    "vo_line": "Follow the rules. Stay indoors. And remember... in Hollowbrook, you were already one of us.",
+    "subtitle_text": "STAY INDOORS\nYou were already one of us.",
     "camera_preset": "cam_anchor_outro",
     "sfx_cues": [
       {

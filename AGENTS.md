@@ -30,23 +30,24 @@ kaggle kernels push -p ./kaggle
    - `rule_id` (e.g. `rule_01`)
    - `title` (short, used on the in-world sign)
    - `sign_model` (default `sign_rule_XX`)
-   - `vo_line` (spoken narration, English, TTS-friendly)
-   - `subtitle_text` (first line = heading, following lines = rule text; burned in and rendered on the procedural sign)
+   - `vo_line` (spoken narration, English; see rule 4)
+   - `subtitle_text` (first line = heading, optional second line = rule text; burned in and rendered on the procedural sign; see rule 4)
    - `camera_preset` (`cam_anchor_01` … `cam_anchor_03`; intro/outro use `cam_anchor_intro` / `cam_anchor_outro`)
    - `sfx_cues` (`name`, `file`, `at` seconds relative to beat start, `volume`)
-   Optional `intro` / `outro` follow the same shape.
-4. **Beat duration rule**: every beat lasts exactly **VO duration + 0.4 s padding** (`vo_padding_sec: 0.4`). Do not hand-edit `output/timing.json` or `output/rules.srt`; regenerate them with `python scripts/gen_vo_srt.py`. Beat boundaries are the single source of truth for the Three.js timeline, the SRT cues and the ffmpeg SFX mix (`abs_at`).
-5. **Deterministic frame API**: `window.renderFrame(frameIndex, totalFrames)` renders one frame at `t = index / FPS`, updates scene + camera + VHS uniforms from that time only, and returns a PNG data URL of the 1080x1920 canvas. No wall-clock time, no `Math.random()`, no frame-order state in the render path. Identical inputs must produce identical pixels. The headless notebook calls it once per frame with `totalFrames = timing.total_frames`.
-6. **GLB naming conventions** (see `public/models/README.md`):
+   Optional `intro` / `outro` follow the same shape. Default VO is `en-US-ChristopherNeural` at rate `-8%` (`voice` / `rate` in `episode.json`; `gen_vo_srt.py` falls back to the same defaults and accepts `--voice` / `--rate` overrides).
+4. **Language & setting**: all `vo_line` and `subtitle_text` are written in natural, short, cold, punchy **English** — no Indonesian, no filler, no long exposition. Each subtitle is **at most 1–2 lines** (keep every explicit line ≤ 36 characters so the SRT wrapper at width 36 never adds a third line). The fictional town is always **Hollowbrook**: name it consistently in the intro, rules and outro; never switch to another town name.
+5. **Beat duration rule**: every beat lasts exactly **VO duration + 0.4 s padding** (`vo_padding_sec: 0.4`). Do not hand-edit `output/timing.json` or `output/rules.srt`; regenerate them with `python scripts/gen_vo_srt.py`. Beat boundaries are the single source of truth for the Three.js timeline, the SRT cues and the ffmpeg SFX mix (`abs_at`).
+6. **Deterministic frame API**: `window.renderFrame(frameIndex, totalFrames)` renders one frame at `t = index / FPS`, updates scene + camera + VHS uniforms from that time only, and returns a PNG data URL of the 1080x1920 canvas. No wall-clock time, no `Math.random()`, no frame-order state in the render path. Identical inputs must produce identical pixels. The headless notebook calls it once per frame with `totalFrames = timing.total_frames`.
+7. **GLB naming conventions** (see `public/models/README.md`):
    - `char_r6_rig.glb` — main character (R6-style rig; optional node named `Head`)
    - `sign_rule_01.glb`, `sign_rule_02.glb`, `sign_rule_03.glb` (`sign_rule_XX`, matched via `sign_model`)
    - `cam_anchor_01.glb` … `cam_anchor_03.glb`, `cam_anchor_intro.glb`, `cam_anchor_outro.glb`
-7. **Missing assets must never block rendering.** Every GLB has a procedural fallback in `src/town.ts`; missing SFX files are skipped by the notebook; missing GLB files simply log 404s and the fallback stays visible. Do not introduce a hard dependency on an uncommitted asset.
-8. **Generated outputs that must stay committed**: `output/vo.mp3`, `output/rules.srt`, `output/timing.json` (the Vite app imports `../output/timing.json` at build time, and the Kaggle notebook uses the committed files if they are newer than `episode.json`).
-9. **Never commit**: `node_modules/`, `dist/`, `.cache/`, `output/frames/`, `output/final.mp4`, `output/kaggle/`, `output/*.wav`, logs (see `.gitignore`).
-10. **Push order**: GitHub push first, Kaggle push second. The notebook clones `REPO_URL` from GitHub, so the commit with the new `episode.json` + regenerated `output/*` must already be on the remote branch before `kaggle kernels push -p ./kaggle`.
-11. **Repo source of truth for Kaggle**: `DEFAULT_REPO_URL` / `REPO_BRANCH` in the `config` cell of `kaggle/render_notebook.ipynb` must match `git remote get-url origin` and the pushed branch (`main`). `kaggle/kernel-metadata.json` uses only standard fields (`enable_gpu: true`, `enable_internet: true`, `is_private: true`, `kernel_type: "notebook"`, `language: "python"`, `code_file: "render_notebook.ipynb"`) — it has no env-var field, so `REPO_URL` lives in the notebook config cell (env `REPO_URL` can still override at runtime).
-12. **Kernel identity**: `id` is `jidancuy/in-this-town-render` (Kaggle username from `~/.kaggle/kaggle.json`). Only change it if the Kaggle account changes.
+8. **Missing assets must never block rendering.** Every GLB has a procedural fallback in `src/town.ts`; missing SFX files are skipped by the notebook; missing GLB files simply log 404s and the fallback stays visible. Do not introduce a hard dependency on an uncommitted asset.
+9. **Generated outputs that must stay committed**: `output/vo.mp3`, `output/rules.srt`, `output/timing.json` (the Vite app imports `../output/timing.json` at build time, and the Kaggle notebook uses the committed files if they are newer than `episode.json`).
+10. **Never commit**: `node_modules/`, `dist/`, `.cache/`, `output/frames/`, `output/final.mp4`, `output/kaggle/`, `output/*.wav`, logs (see `.gitignore`).
+11. **Push order**: GitHub push first, Kaggle push second. The notebook clones `REPO_URL` from GitHub, so the commit with the new `episode.json` + regenerated `output/*` must already be on the remote branch before `kaggle kernels push -p ./kaggle`.
+12. **Repo source of truth for Kaggle**: `DEFAULT_REPO_URL` / `REPO_BRANCH` in the `config` cell of `kaggle/render_notebook.ipynb` must match `git remote get-url origin` and the pushed branch (`main`). `kaggle/kernel-metadata.json` uses only standard fields (`enable_gpu: true`, `enable_internet: true`, `is_private: true`, `kernel_type: "notebook"`, `language: "python"`, `code_file: "render_notebook.ipynb"`) — it has no env-var field, so `REPO_URL` lives in the notebook config cell (env `REPO_URL` can still override at runtime).
+13. **Kernel identity**: `id` is `jidancuy/in-this-town-render` (Kaggle username from `~/.kaggle/kaggle.json`). Only change it if the Kaggle account changes.
 
 ## Repository layout
 
@@ -104,11 +105,11 @@ Local notebook test overrides (env vars read by the config cell): `ITT_REPO_DIR`
 - `main.ts` imports `episode.json` and `../output/timing.json`; `timing.json` must exist before `npm run build`.
 - `window.__SCENE_READY__`, `window.__SCENE_ERROR__`, `window.__TOTAL_FRAMES__`, `window.__FPS__`, `window.__TOTAL_DURATION__` are the handshake with the headless notebook.
 - Camera presets are tuned for the narrow 9:16 horizontal FOV (~37–39° at vertical FOV 64–66): keep hero elements within the central ~35°.
-- Current episode timing: 5 beats, 62.18 s, 1866 frames @ 30 FPS. Local CPU SwiftShader measured ~2.9–3.1 s/frame, so keep VO lines compact; on a Kaggle GPU with Xvfb/ANGLE it is far faster.
+- Current episode timing: 5 beats, 69.18 s, 2076 frames @ 30 FPS. Local CPU SwiftShader measured ~2.9–3.1 s/frame, so keep VO lines compact; on a Kaggle GPU with Xvfb/ANGLE it is far faster.
 
 ## Adding a new episode (checklist)
 
-1. Rewrite `src/config/episode.json` (3 new rules, new `episode_id` / `title`; keep `fps: 30`, `1080x1920`, `vo_padding_sec: 0.4`).
+1. Rewrite `src/config/episode.json` (3 new rules in natural, short, cold, punchy English set in **Hollowbrook**, subtitles ≤ 1–2 lines; new `episode_id` / `title`; keep `fps: 30`, `1080x1920`, `vo_padding_sec: 0.4`, default voice `en-US-ChristopherNeural` at rate `-8%`).
 2. Optionally add SFX files under `public/audio/sfx/` (names listed in its README; missing files are skipped).
 3. Run `python scripts/gen_vo_srt.py`; confirm each beat is `vo_duration + 0.4 s` in `output/timing.json`.
 4. Run `npm run build`.

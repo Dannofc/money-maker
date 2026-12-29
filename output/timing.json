@@ -1,17 +1,17 @@
 {
-  "episode_id": "in-this-town-ep001",
+  "episode_id": "in-this-town-hollowbrook-01",
   "series": "In This Town",
-  "title": "In This Town — Three Rules",
+  "title": "In This Town — Hollowbrook",
   "fps": 30,
   "width": 1080,
   "height": 1920,
-  "voice": "en-US-GuyNeural",
-  "rate": "-4%",
+  "voice": "en-US-ChristopherNeural",
+  "rate": "-8%",
   "vo_padding_sec": 0.4,
   "lead_in_sec": 1.2,
   "tail_sec": 1.4,
-  "total_duration": 62.176,
-  "total_frames": 1866,
+  "total_duration": 69.184,
+  "total_frames": 2076,
   "audio_sample_rate": 48000,
   "vo_file": "output/vo.mp3",
   "srt_file": "output/rules.srt",
@@ -21,15 +21,15 @@
       "beat_id": "intro",
       "kind": "intro",
       "rule_id": null,
-      "title": "IN THIS TOWN",
-      "vo_line": "In this town, we follow the rules. There are three you must never break.",
-      "subtitle_text": "IN THIS TOWN\nThere are three rules you must never break.",
+      "title": "HOLLOWBROOK",
+      "vo_line": "Welcome to Hollowbrook. There are three rules. Break one, and the town keeps you.",
+      "subtitle_text": "HOLLOWBROOK\nThree rules. Never break them.",
       "camera_preset": "cam_anchor_intro",
       "sign_model": null,
       "start": 1.2,
-      "vo_duration": 5.928,
-      "beat_duration": 6.328,
-      "end": 7.528,
+      "vo_duration": 8.04,
+      "beat_duration": 8.44,
+      "end": 9.64,
       "sfx_cues": [
         {
           "name": "ambient_hum",
@@ -46,34 +46,34 @@
       "kind": "rule",
       "rule_id": "rule_01",
       "title": "THE STREETLIGHTS",
-      "vo_line": "Rule one. When the streetlights flicker three times, do not look at the sky. Walk home. Do not run. And never count the windows of the houses you pass.",
-      "subtitle_text": "RULE 01 — THE STREETLIGHTS\nWhen the streetlights flicker three times, do not look at the sky. Walk home. Do not run. And never count the windows of the houses you pass.",
+      "vo_line": "Rule one. In Hollowbrook, when the streetlights flicker three times, do not look at the sky. Walk home. Do not run. And never count the windows of the houses you pass.",
+      "subtitle_text": "RULE 01 — THE STREETLIGHTS\nThree flickers. Don't look up.",
       "camera_preset": "cam_anchor_01",
       "sign_model": "sign_rule_01",
-      "start": 7.528,
-      "vo_duration": 13.224,
-      "beat_duration": 13.624,
-      "end": 21.152,
+      "start": 9.64,
+      "vo_duration": 15.024,
+      "beat_duration": 15.424,
+      "end": 25.064,
       "sfx_cues": [
         {
           "name": "ambient_hum",
           "file": "ambient_hum.mp3",
           "at": 0.0,
-          "abs_at": 7.528,
+          "abs_at": 9.64,
           "volume": 0.35
         },
         {
           "name": "streetlight_buzz",
           "file": "streetlight_buzz.mp3",
           "at": 1.4,
-          "abs_at": 8.928,
+          "abs_at": 11.04,
           "volume": 0.25
         },
         {
           "name": "bell_toll",
           "file": "bell_toll.mp3",
           "at": 8.2,
-          "abs_at": 15.728,
+          "abs_at": 17.84,
           "volume": 0.45
         }
       ]
@@ -84,27 +84,27 @@
       "kind": "rule",
       "rule_id": "rule_02",
       "title": "THE 2:13 AM BUS",
-      "vo_line": "Rule two. The last bus arrives at two thirteen A M. Its windows are painted black. If a passenger waves at you from inside, wave back once. Never board.",
-      "subtitle_text": "RULE 02 — THE 2:13 AM BUS\nLast bus arrives at 2:13 AM. Its windows are painted black. If a passenger waves at you, wave back once. Never board.",
+      "vo_line": "Rule two. In Hollowbrook, the last bus arrives at two thirteen A M. Its windows are painted black. If a passenger waves at you, wave back once. Never board.",
+      "subtitle_text": "RULE 02 — THE 2:13 AM BUS\nWave back once. Never board.",
       "camera_preset": "cam_anchor_02",
       "sign_model": "sign_rule_02",
-      "start": 21.152,
-      "vo_duration": 13.992,
-      "beat_duration": 14.392,
-      "end": 35.544,
+      "start": 25.064,
+      "vo_duration": 15.6,
+      "beat_duration": 16.0,
+      "end": 41.064,
       "sfx_cues": [
         {
           "name": "bus_brake_hiss",
           "file": "bus_brake_hiss.mp3",
           "at": 0.6,
-          "abs_at": 21.752,
+          "abs_at": 25.664,
           "volume": 0.35
         },
         {
           "name": "distant_horn",
           "file": "distant_horn.mp3",
           "at": 4.0,
-          "abs_at": 25.152,
+          "abs_at": 29.064,
           "volume": 0.3
         }
       ]
@@ -115,34 +115,34 @@
       "kind": "rule",
       "rule_id": "rule_03",
       "title": "THE NEIGHBOR WHO KNOCKS",
-      "vo_line": "Rule three. If someone knocks on your door after midnight, look through the peephole. If they are smiling, do not open the door. If they are wearing your jacket, leave through the back. And if the knocking stops... close your eyes.",
-      "subtitle_text": "RULE 03 — THE NEIGHBOR WHO KNOCKS\nIf someone knocks after midnight, check the peephole. If they smile, do not open the door. If they wear your jacket, leave through the back. If the knocking stops... close your eyes.",
+      "vo_line": "Rule three. If someone knocks after midnight, check the peephole. If they smile, do not open the door. If they wear your jacket, leave through the back. If the knocking stops... close your eyes.",
+      "subtitle_text": "RULE 03 — THE NEIGHBOR WHO KNOCKS\nIf they smile, don't open the door.",
       "camera_preset": "cam_anchor_03",
       "sign_model": "sign_rule_03",
-      "start": 35.544,
-      "vo_duration": 16.824,
-      "beat_duration": 17.224,
-      "end": 52.768,
+      "start": 41.064,
+      "vo_duration": 16.752,
+      "beat_duration": 17.152,
+      "end": 58.216,
       "sfx_cues": [
         {
           "name": "door_knock",
           "file": "door_knock.mp3",
           "at": 0.8,
-          "abs_at": 36.344,
+          "abs_at": 41.864,
           "volume": 0.5
         },
         {
           "name": "door_knock",
           "file": "door_knock.mp3",
           "at": 2.0,
-          "abs_at": 37.544,
+          "abs_at": 43.064,
           "volume": 0.45
         },
         {
           "name": "door_creak",
           "file": "door_creak.mp3",
           "at": 8.0,
-          "abs_at": 43.544,
+          "abs_at": 49.064,
           "volume": 0.35
         }
       ]
@@ -153,20 +153,20 @@
       "kind": "outro",
       "rule_id": null,
       "title": "STAY INDOORS",
-      "vo_line": "Follow the rules. Stay indoors. And remember... you were already one of us.",
-      "subtitle_text": "Follow the rules. Stay indoors.\nAnd remember... you were already one of us.",
+      "vo_line": "Follow the rules. Stay indoors. And remember... in Hollowbrook, you were already one of us.",
+      "subtitle_text": "STAY INDOORS\nYou were already one of us.",
       "camera_preset": "cam_anchor_outro",
       "sign_model": null,
-      "start": 52.768,
-      "vo_duration": 7.608,
-      "beat_duration": 8.008,
-      "end": 60.776,
+      "start": 58.216,
+      "vo_duration": 9.168,
+      "beat_duration": 9.568,
+      "end": 67.784,
       "sfx_cues": [
         {
           "name": "bell_toll",
           "file": "bell_toll.mp3",
           "at": 0.4,
-          "abs_at": 53.168,
+          "abs_at": 58.616,
           "volume": 0.3
         }
       ]

@@ -16,17 +16,24 @@ blocked (mis. kredensial git/Kaggle tidak tersedia).
 
 ## A. Tulis ulang `src/config/episode.json`
 
-- Wajib: `episode_id` unik (mis. `in-this-town-ep002`), `series: "In This Town"`, `title`, `fps: 30`,
-  `resolution: { "width": 1080, "height": 1920 }`, `voice`, `rate`, `volume`, `vo_padding_sec: 0.4`,
-  `lead_in_sec`, `tail_sec`, lalu `intro` (opsional), `rules` (tepat 3), `outro` (opsional).
+- Wajib: `episode_id` unik (mis. `in-this-town-hollowbrook-02`), `series: "In This Town"`, `title`, `fps: 30`,
+  `resolution: { "width": 1080, "height": 1920 }`, `voice: "en-US-ChristopherNeural"`, `rate: "-8%"`,
+  `volume: "+0%"`, `vo_padding_sec: 0.4`, `lead_in_sec`, `tail_sec`, lalu `intro` (opsional), `rules`
+  (tepat 3), `outro` (opsional).
+- **Bahasa & setting (wajib):** semua `vo_line` dan `subtitle_text` HARUS ditulis dalam **bahasa Inggris
+  natural yang pendek, dingin, dan punchy** — jangan pernah menulis narasi atau subtitle dalam bahasa
+  Indonesia. Nama kota fiksi selalu **Hollowbrook** dan disebut secara konsisten di intro, rules, dan outro
+  (jangan pakai nama kota lain).
 - Setiap rule wajib punya: `rule_id` (`rule_01`, `rule_02`, `rule_03`), `title`, `sign_model`
-  (`sign_rule_01` … `sign_rule_03`), `vo_line`, `subtitle_text` (baris pertama judul, baris berikutnya isi
-  aturan), `camera_preset` (`cam_anchor_01` … `cam_anchor_03`), dan `sfx_cues` (`name`, `file`, `at`,
-  `volume`). Intro memakai `cam_anchor_intro`, outro `cam_anchor_outro`.
-- Gaya: weird-rules / analog horror, bahasa Inggris, kalimat pendek yang enak dibacakan TTS. Jaga `vo_line`
-  tetap ringkas (kira-kira 30–45 kata per rule, 2–4 kalimat; total episode ±60–75 detik) supaya render
-  Kaggle tidak terlalu lama. Hindari angka/akronim yang sulit diucapkan TTS (tulis "two thirteen A M", bukan "2:13AM").
-- `subtitle_text` harus muat dibaca di layar 9:16 (baris ≤ ±36 karakter; jeda baris dengan `\n`).
+  (`sign_rule_01` … `sign_rule_03`), `vo_line`, `subtitle_text` (baris pertama heading, baris kedua satu
+  kalimat pendek; **maksimal 1–2 baris per subtitle**, tiap baris ≤ 36 karakter agar tidak terpotong wrapper
+  SRT), `camera_preset` (`cam_anchor_01` … `cam_anchor_03`), dan `sfx_cues` (`name`, `file`, `at`, `volume`).
+  Intro memakai `cam_anchor_intro`, outro `cam_anchor_outro`.
+- Gaya: weird-rules / analog horror, kalimat pendek dan enak dibacakan TTS. Jaga `vo_line` tetap ringkas
+  (kira-kira 25–35 kata per rule, 2–4 kalimat; total episode ±55–70 detik) supaya render Kaggle tidak
+  terlalu lama. Hindari angka/akronim yang sulit diucapkan TTS (tulis "two thirteen A M", bukan "2:13AM").
+- `subtitle_text` harus muat dibaca di layar 9:16: **maksimal 2 baris** (baris heading + satu baris pendek
+  ≤ 36 karakter; pisahkan dengan `\n`). Ringkas isi aturan di `vo_line`, bukan di subtitle.
 - SFX yang dikenal skema: `ambient_hum`, `streetlight_buzz`, `bell_toll`, `bus_brake_hiss`, `distant_horn`,
   `door_knock`, `door_creak` (file di `public/audio/sfx/`; kalau file tidak ada, notebook melewatinya tanpa gagal).
 - Pertahankan `sign_model` `sign_rule_XX` agar GLB `public/models/sign_rule_XX.glb` tetap terpakai.

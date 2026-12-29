@@ -7,6 +7,7 @@ Writes : output/vo.mp3        (full VO timeline, silence-padded)
          output/timing.json   (exact beat timing for the Three.js timeline + Kaggle ffmpeg mux)
 
 Beat rule: every beat lasts exactly (VO duration + vo_padding_sec), default 0.4 s.
+Default voice: en-US-ChristopherNeural at rate -8% (override via episode.json or --voice/--rate).
 Requires: edge-tts (`pip install edge-tts`) and ffmpeg on PATH (or FFMPEG_BINARY).
 """
 
@@ -31,6 +32,10 @@ ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_EPISODE = ROOT / "src" / "config" / "episode.json"
 DEFAULT_OUT_DIR = ROOT / "output"
 CACHE_DIR = ROOT / ".cache" / "vo"
+DEFAULT_VOICE = "en-US-ChristopherNeural"
+DEFAULT_RATE = "-8%"
+DEFAULT_VOLUME = "+0%"
+DEFAULT_PADDING_SEC = 0.4
 SAMPLE_RATE = 48000
 CHANNELS = 2
 SAMPLE_WIDTH = 2  # 16-bit PCM
@@ -246,11 +251,13 @@ def build_episode(episode_path: Path, out_dir: Path, args: argparse.Namespace) -
     resolution = episode.get("resolution", {})
     width = int(resolution.get("width", 1080))
     height = int(resolution.get("height", 1920))
-    voice = args.voice or str(episode.get("voice", "en-US-GuyNeural"))
-    rate = args.rate or str(episode.get("rate", "+0%"))
-    volume = args.volume or str(episode.get("volume", "+0%"))
+    voice = args.voice or str(episode.get("voice", DEFAULT_VOICE))
+    rate = args.rate or str(episode.get("rate", DEFAULT_RATE))
+    volume = args.volume or str(episode.get("volume", DEFAULT_VOLUME))
     padding_sec = float(
-        args.padding if args.padding is not None else episode.get("vo_padding_sec", 0.4)
+        args.padding
+        if args.padding is not None
+        else episode.get("vo_padding_sec", DEFAULT_PADDING_SEC)
     )
     if padding_sec < 0:
         raise ValueError("vo_padding_sec tidak boleh negatif.")
@@ -451,9 +458,21 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--episode", type=Path, default=DEFAULT_EPISODE)
     parser.add_argument("--out-dir", type=Path, default=DEFAULT_OUT_DIR)
-    parser.add_argument("--voice", default=None, help="Override voice (edge-tts name)")
-    parser.add_argument("--rate", default=None, help="Override rate, e.g. -4%% or +0%%")
-    parser.add_argument("--volume", default=None, help="Override volume, e.g. +0%%")
+    parser.add_argument(
+        "--voice",
+        default=None,
+        help=f"Override voice (edge-tts name, default {DEFAULT_VOICE})",
+    )
+    parser.add_argument(
+        "--rate",
+        default=None,
+        help=f"Override rate, e.g. {DEFAULT_RATE} or +0%% (default {DEFAULT_RATE})",
+    )
+    parser.add_argument(
+        "--volume",
+        default=None,
+        help=f"Override volume, e.g. {DEFAULT_VOLUME} (default {DEFAULT_VOLUME})",
+    )
     parser.add_argument("--padding", type=float, default=None, help="Override VO padding (s)")
     args = parser.parse_args()
     try:
